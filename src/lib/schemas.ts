@@ -94,7 +94,7 @@ export const chatInput = z.object({
   page: z.string().max(120).regex(/^\/[^?#]*$/).catch("/"),
   lang: lang.default("en-IN"),
 });
-export const TOOLS = { search: "Search destinations", packages: "Read packages on sale", saved: "Read the customer's saved places", enquiries: "Read the customer's own enquiries" } as const;
+export const TOOLS = { search: "Search destinations", packages: "Read packages on sale", saved: "Read the customer's saved places and open trip", enquiries: "Read the customer's own enquiries" } as const;
 export type Tool = keyof typeof TOOLS;
 const tick = z.preprocess((v) => v === "on" || v === true, z.boolean());
 export const jaskaiConfig = z.object({
@@ -128,3 +128,30 @@ export type JaskaiSession = {
   name: string; welcome: string; connected: boolean; prefs: VoicePrefs;
   voice: boolean; autoGreet: boolean; rate: number; languages: Lang[];
 };
+
+const tripDays = z.array(z.object({ items: z.array(z.object({ text: z.string().trim().min(1).max(300), cost: z.number().int().min(0).max(10_000_000) })).max(20) })).min(1, "A trip needs at least one day.").max(60);
+export type TripDay = z.infer<typeof tripDays>[number];
+export const tripNew = z.object({
+  destination: z.string().max(60).optional(),
+  describe: z.string().trim().min(8, "Say a little more, like where, how long or what budget.").max(600).optional(),
+}).refine((t) => t.destination || t.describe, { path: ["describe"], message: "Describe the trip you want." });
+export const tripSave = z.object({
+  title: text("a name for the trip", 120), startDate: z.iso.date("Pick a date.").nullable(),
+  travellers: z.number().int().min(1, "At least 1.").max(50), budget: z.number().int().min(1).max(100_000_000).nullable(),
+  days: tripDays, notes: z.string().max(3000), version: z.number().int(),
+});
+export const tripAsk = z.object({ request: z.string().trim().min(3, "Say what to change.").max(500), days: tripDays });
+/** What JaskAi must return for a changed plan. Anything else is refused. */
+export const tripAnswer = z.object({ days: tripDays, summary: z.string().max(600).default("") });
+
+export const emailOnly = z.object({ email });
+export const tokenInput = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "This link is incomplete.") });
+const newPassword = registerInput.shape.password;
+export const resetInput = tokenInput.extend({ password: newPassword });
+export const profileInput = z.object({ name: text("your name", 80) });
+export const changePassword = passwordInput.extend({ next: newPassword });
+export const travellerInput = z.object({ name: text("their name", 80), ageGroup: z.enum(["adult", "child", "senior"]), needs: z.string().trim().max(300).default("") });
+export const quoteInput = z.object({
+  total: z.coerce.number("Enter the total in rupees.").int().min(1, "Enter the total in rupees.").max(100_000_000),
+  details: text("what the price includes", 4000), validUntil: z.iso.date("Pick a date."),
+});

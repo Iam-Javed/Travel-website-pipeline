@@ -30,20 +30,14 @@ Lost phone and recovery codes: `npm run owner -- reset-second-step`. It ends eve
 - Destination search with month, days, budget, region, type, sorting and pages
 - Destination pages with best months, outline and cost estimate
 - Packages, managed in the admin area, with draft and published states
-- Enquiries stored with a reference and tracked by status
-- Accounts, saved places, enquiry history
+- Enquiries, written quotes and the customer's answer
+- Trip planner that drafts from plain words, with costs against a budget
+- Accounts with two-step sign-in, travellers, data download and deletion
 - Owner and administrators with separate permissions, two-step sign-in, and an activity log
 - JaskAi: greets after sign-in, talks and listens where the browser allows, answers from this site's own data, and has its own settings page
 - Speed measured on real visits, under Admin, Health
 
-## Not built yet
-
-| Version | Planned |
-| --- | --- |
-| 2.1 | Flights and stays through a real supplier API, bookings |
-| 2.2 | Saving and editing trip plans made with JaskAi |
-| 2.3 | Payments, invoices, email verification and password reset |
-| 2.4 | Wider admin tools |
+What is done, blocked and next is kept in [BACKLOG.md](BACKLOG.md).
 
 There are no flight, hotel or payment screens until real suppliers are connected.
 

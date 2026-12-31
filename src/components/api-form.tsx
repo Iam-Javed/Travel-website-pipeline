@@ -4,7 +4,7 @@ import { createContext, useContext, useRef, useState, type InputHTMLAttributes, 
 
 const Errors = createContext<Record<string, string>>({});
 type Props = {
-  action: string; method?: "POST" | "PUT"; submit: string; busy: string; children: ReactNode;
+  action: string; method?: "POST" | "PUT" | "DELETE"; submit: string; busy: string; children: ReactNode;
   /** Where to go after success. Without it, `done` is shown in place of the form. */
   goTo?: string; saved?: string; done?: (data: { ref?: string }) => ReactNode;
   /** Runs inside the tap itself, before anything is sent. */

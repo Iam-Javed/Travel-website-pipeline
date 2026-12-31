@@ -1,10 +1,10 @@
 {
   "name": "lets-travel",
-  "version": "2.2.0-alpha.1",
+  "version": "2.3.0-alpha.1",
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": "22.x"
   },
   "scripts": {
     "dev": "next dev",
@@ -26,6 +26,7 @@
     "@fontsource-variable/anek-tamil": "^6.0.0",
     "@fontsource-variable/anek-telugu": "^6.0.0",
     "next": "^16.5.3",
+    "nodemailer": "^11.4.1",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -35,10 +36,13 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/smtp-server": "^3.5.13",
     "esbuild": "^0.28.2",
+    "smtp-server": "^3.23.5",
     "typescript": "^7.1.2"
   }
 }

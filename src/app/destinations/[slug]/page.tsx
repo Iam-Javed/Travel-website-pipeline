@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Board } from "@/components/board";
 import { Budget } from "@/components/budget";
 import { EnquiryForm } from "@/components/enquiry-form";
+import { ActionButton } from "@/components/small-actions";
 import { SaveButton } from "@/components/save-button";
 import { currentUser } from "@/lib/auth";
 import { getDestination, listPackages } from "@/lib/catalog";
@@ -58,7 +59,8 @@ export default async function Page({ params }: Props) {
             <ul className="stack" style={{ marginTop: 14 }}>{packs.map((p) => <li key={p.id}><Link href={`/packages/${p.slug}`}>{p.title}</Link>, {p.days} days, from {inr(p.price_inr)}</li>)}</ul></section>}
         </div>
         <aside className="stack">
-          <SaveButton slug={slug} saved={saved} signedIn={!!user} />
+          <div className="actions">{user && <ActionButton url="/api/v1/trips" data={{ destination: slug }} busy="Planning">Plan this trip</ActionButton>}<SaveButton slug={slug} saved={saved} signedIn={!!user} /></div>
+          <p><Link href={`/compare?a=${slug}`}>Compare with another place</Link></p>
           <Budget low={d.budget_low} high={d.budget_high} ideal={d.ideal_days} />
           <div className="panel stack"><h2>Ask for a quote</h2><EnquiryForm user={user && { name: user.name, email: user.email }} destination={slug} /></div>
         </aside>

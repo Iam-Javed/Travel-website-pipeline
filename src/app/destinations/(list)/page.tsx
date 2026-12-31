@@ -3,8 +3,9 @@ import Link from "next/link";
 import { Board } from "@/components/board";
 import { FilterSheet } from "@/components/filters";
 import { Pending } from "@/components/pending";
+import { RecentSearches } from "@/components/small-actions";
 import { searchDestinations } from "@/lib/catalog";
-import { inr, plural } from "@/lib/format";
+import { cap, inr, plural } from "@/lib/format";
 import { MONTHS, searchInput } from "@/lib/schemas";
 
 export const metadata: Metadata = { title: "Destinations" };
@@ -18,8 +19,10 @@ export default async function Page({ searchParams }: { searchParams: Query }) {
     for (const [k, v] of Object.entries({ ...s, page })) if (v) q.set(k, String(v));
     return `/destinations?${q}`;
   };
+  const label = [s.q, s.theme && cap(s.theme), s.region && (s.region === "india" ? "India" : "Abroad"), s.month && MONTHS[s.month - 1], s.days && plural(s.days, "day"), s.budget && inr(s.budget)].filter(Boolean).join(", ");
   return (
     <div className="wrap section">
+      {label && r.total > 0 && <RecentSearches now={{ label, href: link(1) }} />}
       <div className="head"><h1>Destinations</h1>
         <p role="status">{plural(r.total, "place")}{s.month ? ` good in ${MONTHS[s.month - 1]}` : ""}{s.budget ? ` within ${inr(s.budget)} a person` : ""}</p>
       </div>

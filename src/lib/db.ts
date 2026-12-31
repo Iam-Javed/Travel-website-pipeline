@@ -13,7 +13,7 @@ async function connect(): Promise<Db> {
   const url = process.env.DATABASE_URL;
   if (url) {
     const { default: pg } = await import("pg");
-    const pool = new pg.Pool({ connectionString: url, max: 5 });
+    const pool = new pg.Pool({ connectionString: url.replace("sslmode=require", "sslmode=verify-full"), max: 5 });
     pool.on("error", (e) => console.error("database pool error:", e.message));
     return {
       query: async <T,>(sql: string, params: unknown[] = []) => ({ rows: (await pool.query(sql, params)).rows as T[] }),

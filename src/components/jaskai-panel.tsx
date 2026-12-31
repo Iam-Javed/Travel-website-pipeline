@@ -169,7 +169,7 @@ export default function JaskaiPanel({ greet, openAt }: { greet: boolean; openAt:
           <button className="icon" onClick={close}>Close</button>
         </header>
         {settings && s && <Settings s={s} lang={lang} prefs={prefs} save={save} test={() => void say(greeting(s, lang))} />}
-        <div className="talk">
+        <div className="talk" tabIndex={0} role="region" aria-label="Conversation">
           <ul aria-live="polite">{lines.map((l) => <Bubble key={l.id} l={l} onGo={leave} />)}</ul>
           {heard && <p className="heard">{heard}</p>}
           {mode === "thinking" && <p className="dots" role="status"><span className="sr">JaskAi is thinking</span><i /><i /><i /></p>}

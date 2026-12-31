@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { Board } from "@/components/board";
 import { PackCard } from "@/components/pack-card";
 import { Pending } from "@/components/pending";
+import { RecentSearches } from "@/components/small-actions";
 import { PlaceInput } from "@/components/place-input";
 import { getDestination, listPackages, searchDestinations } from "@/lib/catalog";
 import { inr } from "@/lib/format";
@@ -38,6 +39,7 @@ export default async function Home() {
             <div><label htmlFor="budget">Budget per person (₹)</label><input id="budget" name="budget" type="number" min={1} step="any" placeholder="Any" /></div>
             <button className="button yellow">Find places</button>
           </Form>
+          <RecentSearches />
           <p className="hint">Budget covers your stay, food and local travel. The journey there is extra.</p>
         </div>
       </section>

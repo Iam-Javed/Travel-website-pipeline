@@ -36,7 +36,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
               <NavLink href="/destinations">Destinations</NavLink>
               <NavLink href="/packages">Packages</NavLink>
               {isStaff(user) && <NavLink href="/admin">Admin</NavLink>}
-              {user ? <><NavLink href="/account">Account</NavLink><SignOut /></> : <NavLink href="/login">Sign in</NavLink>}
+              {user ? <><NavLink href="/trips">Trips</NavLink><NavLink href="/account">Account</NavLink><SignOut /></> : <NavLink href="/login">Sign in</NavLink>}
             </nav>
           </div>
         </header>

@@ -7,14 +7,17 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { SMTPServer } from "smtp-server";
 import { codeAt, nowStep } from "../src/lib/mfa.ts";
+import { draftFrom } from "../src/lib/trips.ts";
 import { find, understand } from "../src/lib/understand.ts";
 import places from "../content/destinations.json" with { type: "json" };
 
 const PORT = 3177, BASE = `http://localhost:${PORT}`;
 const dir = path.join(mkdtempSync(path.join(tmpdir(), "lt-")), "pg");
 const env = { ...process.env, DATABASE_URL: "", ALLOW_EMBEDDED_DB: "1", EMBEDDED_DB_DIR: dir, APP_ORIGIN: BASE,
-  APP_SECRET: "test-only-secret-test-only-secret-00", OWNER_EMAIL: "boss@example.com", JASKAI_URL: "http://localhost:3178", JASKAI_TOKEN: "jsk_test" };
+  APP_SECRET: "test-only-secret-test-only-secret-00", OWNER_EMAIL: "boss@example.com", JASKAI_URL: "http://localhost:3178", JASKAI_TOKEN: "jsk_test",
+  SMTP_URL: "smtp://localhost:3179?ignoreTLS=true", MAIL_FROM: "site@example.com" };
 let server: ChildProcess;
 
 // Stands in for JaskAi: records what it was sent and answers as told.
@@ -22,6 +25,21 @@ type Sent = { auth?: string; body: { model: string; messages: { role: string; co
 const sent: Sent[] = [];
 let reply: { status: number; text: string } = { status: 200, text: "Try Hampi for three quiet days." };
 let jask: Server;
+
+const inbox: string[] = [];
+const post = new SMTPServer({ authOptional: true, disabledCommands: ["STARTTLS", "AUTH"], onData(stream, _s, done) {
+  let t = "";
+  stream.on("data", (c) => (t += c)).on("end", () => { inbox.push(t.replace(/=\r\n/g, "").replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))); done(); });
+} });
+/** Waits for the newest mail to someone about something. */
+async function mail(to: string, about: string) {
+  for (let i = 0; i < 40; i++) {
+    const m = inbox.findLast((x) => x.includes(`To: ${to}`) && x.includes(about));
+    if (m) return m;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`no mail to ${to} about ${about}. Got: ${inbox.map((m) => m.match(/^(To|Subject): .*/gm)).join(" | ")}`);
+}
 
 async function start() {
   server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env, stdio: ["ignore", "ignore", process.env.SHOW_SERVER ? "inherit" : "ignore"] });
@@ -40,9 +58,10 @@ before(async () => {
       r.writeHead(reply.status, { "Content-Type": "application/json" }).end(JSON.stringify({ choices: [{ message: { content: reply.text } }] }));
     });
   }).listen(3178);
+  post.listen(3179);
   await start();
 });
-after(async () => { jask.close(); await stop(); });
+after(async () => { jask.close(); post.close(); await stop(); });
 
 type Opts = { cookie?: string; origin?: string | null };
 async function call(method: string, url: string, body?: unknown, { cookie, origin = BASE }: Opts = {}) {
@@ -90,7 +109,7 @@ test("search text is matched literally, in any script, and bad values are ignore
 });
 
 test("pages load, unknown ones are 404, and admin pages are hidden", async () => {
-  for (const p of ["/", "/destinations", "/destinations?budget=1", "/destinations/shimla", "/destinations/munnar", "/packages", "/packages/agra-6-days", "/enquiry", "/login", "/register"])
+  for (const p of ["/", "/destinations", "/destinations?budget=1", "/destinations/shimla", "/destinations/munnar", "/packages", "/packages/agra-6-days", "/enquiry", "/login", "/register", "/forgot", "/reset", "/verify", "/compare?a=goa&b=ooty"])
     assert.equal((await fetch(BASE + p)).status, 200, p);
   for (const p of ["/nope", "/destinations/nope", "/packages/nope", "/admin", "/admin/packages", "/admin/activity"])
     assert.equal((await fetch(BASE + p)).status, 404, p);
@@ -174,6 +193,76 @@ async function secondStep(cookie: string) {
   assert.equal(on.json.data.codes.length, 8);
   return { secret, cookie: on.cookie!, codes: on.json.data.codes as string[] };
 }
+
+test("email: confirm an address, reset a password, and give nothing away", async () => {
+  const c = await register("Priya");
+  const token = (await mail("priya@example.com", "Confirm")).match(/verify#([\w-]{43})/)![1];
+  assert.equal((await call("POST", "/api/v1/auth/reset", { token, password: "another good pw" })).status, 403, "a confirm link can't reset a password");
+  assert.equal((await call("POST", "/api/v1/auth/verify", { token })).status, 200);
+  assert.equal((await call("POST", "/api/v1/auth/verify", { token })).status, 403, "once only");
+  assert.ok((await page("/account/settings", c)).html.includes("confirmed"));
+
+  const before = inbox.length;
+  const known = await call("POST", "/api/v1/auth/forgot", { email: "priya@example.com" }), unknown = await call("POST", "/api/v1/auth/forgot", { email: "nobody@example.com" });
+  assert.deepEqual([known.status, known.json], [unknown.status, unknown.json]);
+  const reset = (await mail("priya@example.com", "Reset")).match(/reset#([\w-]{43})/)![1];
+  assert.equal(inbox.length, before + 1);
+  assert.equal((await call("POST", "/api/v1/auth/reset", { token: reset, password: "short" })).status, 422);
+  assert.equal((await call("POST", "/api/v1/auth/reset", { token: reset, password: "another good pw" })).status, 200, "a typing mistake doesn't use up the link");
+  assert.equal((await call("POST", "/api/v1/auth/reset", { token: reset, password: "third good pw" })).status, 403);
+  assert.equal((await page("/account", c)).to, "/login", "signed out everywhere");
+  assert.equal((await call("POST", "/api/v1/auth/login", { email: "priya@example.com", password: "long enough pw" })).status, 401);
+  assert.equal((await call("POST", "/api/v1/auth/login", { email: "priya@example.com", password: "another good pw" })).status, 200);
+});
+
+test("trips: drafted from plain words, edited, private, and safe against old tabs", async () => {
+  const c = await register("Tara"), nosy = await register("Nosy");
+  assert.equal((await call("POST", "/api/v1/trips", { destination: "goa" })).status, 401);
+  assert.equal((await call("POST", "/api/v1/trips", { describe: "a trip to the moon base" }, { cookie: c })).status, 422);
+  const made = await call("POST", "/api/v1/trips", { describe: "I want to travel from Chennai to Kashmir for seven days with my family. My budget is ₹80,000." }, { cookie: c });
+  assert.equal(made.status, 200);
+  const url: string = made.json.data.next, id = url.split("/")[2], api = `/api/v1/trips/${id}`;
+  const html = (await page(url, c)).html;
+  assert.ok(html.includes("Srinagar, 7 days") && html.includes("counted a family as 4") && html.includes("looks short"));
+  assert.equal((await page(url, nosy)).status, 404);
+
+  const plan = { title: "Kashmir", startDate: "2027-05-01", travellers: 4, budget: 80000, notes: "", version: 1, days: [{ items: [{ text: "Houseboat", cost: 4000 }] }, { items: [] }] };
+  assert.equal((await call("PUT", api, plan, { cookie: nosy })).status, 404);
+  assert.equal((await call("PUT", api, plan, { cookie: c })).json.data.version, 2);
+  assert.equal((await call("PUT", api, { ...plan, title: "Old tab" }, { cookie: c })).status, 409);
+  assert.equal((await call("PUT", api, { ...plan, version: 2, days: [] }, { cookie: c })).status, 422);
+
+  reply = { status: 200, text: 'Sure! {"days":[{"items":[{"text":"Houseboat","cost":4000},{"text":"Shikara ride","cost":999}]}],"summary":"Shorter and easier."}' };
+  const r = await call("POST", api, { request: "make it one easy day", days: plan.days }, { cookie: c });
+  assert.deepEqual(r.json.data.days, [{ items: [{ text: "Houseboat", cost: 4000 }, { text: "Shikara ride", cost: 0 }] }], "an invented price is dropped");
+  assert.ok((await page(url, c)).html.includes("Kashmir"), "nothing saved until accepted");
+  reply = { status: 200, text: "I changed it for you!" };
+  assert.equal((await call("POST", api, { request: "again please", days: plan.days }, { cookie: c })).status, 502);
+  assert.equal((await call("POST", api, { request: "again please", days: plan.days }, { cookie: nosy })).status, 404);
+  reply = { status: 200, text: "Try Hampi for three quiet days." };
+  await call("DELETE", api, undefined, { cookie: nosy });
+  assert.equal((await page(url, c)).status, 200);
+  await call("DELETE", api, undefined, { cookie: c });
+  assert.equal((await page(url, c)).status, 404);
+});
+
+test("account: change password, travellers, download and delete", async () => {
+  const c = await register("Dev"), nosy = await register("Nell");
+  assert.equal((await call("POST", "/api/v1/me/travellers", { name: "Amma", ageGroup: "senior", needs: "Vegetarian" }, { cookie: c })).status, 200);
+  const { ref } = (await call("POST", "/api/v1/enquiries", { ...enquiry, destination: "ooty" }, { cookie: c })).json.data;
+  await call("POST", "/api/v1/trips", { destination: "ooty" }, { cookie: c });
+  const data = JSON.stringify((await call("GET", "/api/v1/me", undefined, { cookie: c })).json.data);
+  for (const x of ["Amma", ref, "Ooty, 3 days", "dev@example.com"]) assert.ok(data.includes(x), x);
+  assert.ok(!data.includes("scrypt") && !JSON.stringify((await call("GET", "/api/v1/me", undefined, { cookie: nosy })).json).includes(ref));
+
+  assert.equal((await call("PUT", "/api/v1/me/password", { password: "wrong", next: "brand new pw 1" }, { cookie: c })).status, 401);
+  const changed = await call("PUT", "/api/v1/me/password", { password: "long enough pw", next: "brand new pw 1" }, { cookie: c });
+  assert.equal(changed.status, 200);
+  assert.equal((await page("/account", c)).to, "/login");
+  assert.equal((await call("DELETE", "/api/v1/me", { password: "wrong" }, { cookie: changed.cookie })).status, 401);
+  assert.equal((await call("DELETE", "/api/v1/me", { password: "brand new pw 1" }, { cookie: changed.cookie })).status, 200);
+  assert.equal((await call("POST", "/api/v1/auth/login", { email: "dev@example.com", password: "brand new pw 1" })).status, 401);
+});
 
 test("authenticator codes follow the published standard", () => {
   // RFC 6238 appendix B, SHA-1, secret "12345678901234567890", last six digits.
@@ -266,6 +355,26 @@ test("the owner: needs the mailed link, that exact account and two-step sign-in,
     assert.ok((await page("/admin", b.cookie)).html.includes("You own this platform"));
   });
 
+  await t.test("quotes: only staff send them, only that customer answers, once", async () => {
+    const c = await register("Quentin"), nosy = await register("Nora");
+    const { ref } = (await call("POST", "/api/v1/enquiries", { ...enquiry, email: "quentin@example.com", destination: "leh" }, { cookie: c })).json.data;
+    await mail("quentin@example.com", ref); await mail("boss@example.com", ref);
+    const id = (await page("/admin/enquiries", b.cookie)).html.split(ref)[1].match(/admin\/enquiries\/([0-9a-f-]{36})/)![1];
+    const q = { total: "45000", details: "Hotel and breakfast", validUntil: "2099-01-01" }, put = `/api/v1/admin/enquiries/${id}/quote`, ans = `/api/v1/enquiries/${ref}/quote`;
+    assert.equal((await call("PUT", put, q, { cookie: c })).status, 403);
+    assert.equal((await call("PUT", put, { ...q, validUntil: "2020-01-01" }, { cookie: b.cookie })).status, 422);
+    assert.equal((await call("PUT", ans, { answer: "accepted" }, { cookie: c })).status, 409, "no quote yet");
+    assert.equal((await call("PUT", put, q, { cookie: b.cookie })).status, 200);
+    assert.ok((await mail("quentin@example.com", "Your quote")).includes("45,000"));
+    assert.equal((await page(`/account/enquiries/${ref}`, nosy)).status, 404);
+    assert.ok((await page(`/account/enquiries/${ref}`, c)).html.includes("45,000"));
+    assert.equal((await call("PUT", ans, { answer: "accepted" }, { cookie: nosy })).status, 409);
+    assert.equal((await call("PUT", ans, { answer: "accepted" }, { cookie: c })).status, 200);
+    assert.equal((await call("PUT", ans, { answer: "declined" }, { cookie: c })).status, 409);
+    assert.equal((await call("PUT", put, { ...q, total: "90000" }, { cookie: b.cookie })).status, 409, "an accepted price can't change");
+    assert.equal((await call("DELETE", "/api/v1/me", { password: "long enough pw" }, { cookie: b.cookie })).status, 403, "the owner can't delete the account");
+  });
+
   await t.test("JaskAi: settings, facts, safeguards and failure", async () => {
     const me = await register("Meena");
     const ask = (content: string, cookie = me) => call("POST", "/api/v1/jaskai", { messages: [{ role: "user", content }], page: "/destinations/hampi" }, { cookie });
@@ -307,6 +416,9 @@ test("the owner: needs the mailed link, that exact account and two-step sign-in,
   });
 });
 test("plain requests are understood", () => {
+  const t = draftFrom("Chennai to Kashmir for seven days with 2 people under ₹90,000", places as never)!;
+  assert.deepEqual([t.destination.slug, t.days.length, t.travellers, t.budget], ["srinagar", 7, 2, 90000]);
+  assert.equal(draftFrom("from Goa to Hampi for 2 days", places as never)!.destination.slug, "hampi");
   const w = understand("I want to go from Chennai to Kashmir for seven days with 4 people. My budget is ₹80,000 in May");
   assert.deepEqual([w.days, w.people, w.budget, w.month], [7, 4, 20000, 5]);
   assert.deepEqual([understand("a weekend by the beach under 15k").days, understand("a weekend by the beach under 15k").budget], [2, 15000]);

@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import { ApiError, body, clientIp, rateLimit, route } from "@/lib/api";
 import { currentUser } from "@/lib/auth";
 import { query } from "@/lib/db";
+import { sendLater, site, tellOwner } from "@/lib/mail";
 import { enquiryInput } from "@/lib/schemas";
 
 // No 0/O or 1/I, so a reference can be read out over the phone.
@@ -25,5 +26,7 @@ export const POST = route(async (req) => {
     `INSERT INTO enquiries(ref, user_id, package_id, destination_slug, name, email, phone, travellers, travel_month, message)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
     [ref, user?.id ?? null, i.packageId ?? null, destination, i.name, i.email, i.phone, i.travellers, i.travelMonth || null, i.message]);
+  sendLater(i.email, `We have your enquiry ${ref}`, `Hi ${i.name},\n\nThank you. We have your enquiry, and your reference is ${ref}. You'll get a written quote. Nothing has been booked or charged.`);
+  tellOwner(`New enquiry ${ref}`, `${destination ?? "Not decided"}, ${i.travellers} travelling. See it at ${site()}/admin/enquiries`);
   return { ref };
 });

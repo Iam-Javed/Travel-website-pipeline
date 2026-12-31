@@ -12,6 +12,7 @@ export default async function Page() {
       <h1>Sign in</h1>
       <AuthForm kind="login" />
       <p>New here? <Link href="/register">Create an account</Link></p>
+      <p><Link href="/forgot">Forgot your password?</Link></p>
     </div></div>
   );
 }

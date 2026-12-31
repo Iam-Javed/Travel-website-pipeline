@@ -19,7 +19,7 @@ export function understand(text: string, month = new Date().getMonth() + 1) {
   const people = Number(t.match(/\b(\d{1,2}) (?:people|persons?|adults|of us|friends|travellers)\b/i)?.[1]) || 1;
   const named = MONTHS.findIndex((m) => new RegExp(`\\b(${m}${m === "May" ? "" : `|${m.slice(0, 3)}`})\\b`, m === "May" || m === "March" ? "" : "i").test(t));
   return {
-    days, people, budget: total >= 500 ? Math.round(total / people) : undefined,
+    days, people, total: total >= 500 ? Math.round(total) : 0, budget: total >= 500 ? Math.round(total / people) : undefined,
     month: named >= 0 ? named + 1 : /\bnext month\b/i.test(t) ? (month % 12) + 1 : /\bthis month\b/i.test(t) ? month : undefined,
     themes: Object.keys(THEME_WORDS).filter((k) => THEME_WORDS[k].test(t)),
     region: /\b(abroad|international|foreign|overseas)\b/i.test(t) ? ("international" as const) : /\b(in india|domestic|within india)\b/i.test(t) ? ("india" as const) : undefined,
