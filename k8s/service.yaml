@@ -8,5 +8,5 @@ spec:
     app: travel-website
   ports:
     - port: 80
-      targetPort: 80
+      targetPort: http
       protocol: TCP

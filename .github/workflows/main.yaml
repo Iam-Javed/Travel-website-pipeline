@@ -1,84 +1,48 @@
-# Workflow for my end to end tarvel website project.
-
-name: End to End Travel Website Workflow
-
+# Publishing happens only for a version tag. Deploying happens only when someone runs this by hand.
+name: Release
 on:
   push:
-    branches:
-      - main
-  pull_request:
-    branches:
-      - main
-
+    tags: ["v[2-9]*"]
   workflow_dispatch:
-  schedule:
-    - cron: '0 0 * * *' # Runs every day at midnight
-
+    inputs:
+      version:
+        description: "Published version to deploy, like v2.0.0"
+        required: true
+permissions:
+  contents: read
 jobs:
-  Build:
-    environment: Prod1
-    runs-on: ubuntu-latest
-    steps:
-      - name: Code Checkout
-        uses: actions/checkout@v4
-      
-      - name: Docker Image Build
-        run: |
-          docker build --file docker/Dockerfile --tag travel-website:latest .
-      
-      - name: Save Docker image
-        run: docker save travel-website:latest -o travel-website.tar
-      
-      - name: Upload Docker Image as Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: travel-website-image
-          path: travel-website.tar
-
-  Push:
+  publish:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     environment: Prod1
-    needs: Build
     steps:
-      - name: Download Docker Image Artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: travel-website-image
-
-      - name: Load Docker Image
-        run: docker load -i travel-website.tar
-
-      - name: Login to Docker Hub
-        run: echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin
-
-      - name: Tag image and push to Docker Hub
-        run: |
-          docker tag travel-website:latest ${{ secrets.DOCKER_USERNAME }}/travel-website:latest
-          docker push ${{ secrets.DOCKER_USERNAME }}/travel-website:latest
-    
+      - uses: actions/checkout@v4
+      - name: Log in to Docker Hub
+        env:
+          USER: ${{ secrets.DOCKER_USERNAME }}
+          PASS: ${{ secrets.DOCKER_PASSWORD }}
+        run: echo "$PASS" | docker login -u "$USER" --password-stdin
+      - name: Build and push
+        env:
+          IMAGE: ${{ secrets.DOCKER_USERNAME }}/travel-website:${{ github.ref_name }}
+        run: docker build -t "$IMAGE" . && docker push "$IMAGE"
   deploy:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment: Prod1
-    needs: Push
+    env:
+      VERSION: ${{ inputs.version }}
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v4
-
-      - name: Install kubectl
-        uses: azure/setup-kubectl@v4
-        with:
-          version: v1.29.0
-
-      - name: Configure kubeconfig
+      - name: Check the version
+        run: '[[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?$ ]]'
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.version }}" }
+      - uses: azure/setup-kubectl@v4
+      - name: Deploy
+        env:
+          KUBECONFIG_DATA: ${{ secrets.KUBECONFIG_DATA }}
         run: |
-          mkdir -p ~/.kube
-          echo "${{ secrets.KUBECONFIG_DATA }}" > ~/.kube/config
-          chmod 600 ~/.kube/config
-
-      - name: Verify cluster connection
-        run: kubectl get nodes
-
-      - name: Deploy manifests
-        run: |
-          kubectl apply -f k8s/deployment.yaml
-          kubectl apply -f k8s/service.yaml
+          mkdir -p ~/.kube && (umask 077; echo "$KUBECONFIG_DATA" > ~/.kube/config)
+          sed -i "s/IMAGE_TAG/$VERSION/" k8s/deployment.yaml
+          kubectl apply -f k8s/
+          kubectl rollout status deployment/travel-website --timeout=5m

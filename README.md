@@ -1,259 +1,48 @@
-# 🌍 End-to-End Travel Website – CI/CD to Kubernetes using GitHub Actions & kOps
+# Let's Travel
 
-A complete DevOps pipeline that builds a Docker image, pushes it to Docker Hub and deploys the application to a Kubernetes cluster created using kOps on AWS.
+Find where to go by month, trip length and budget, then send an enquiry for a quote.
 
-find the images FYR
+Version 2 is in development. The original website is kept, unchanged, on the `legacy/v1.0.0` branch.
 
-**Workflow**
-![alt text](image-1.png)
+## Run it on your computer
 
-**k8s cluster**
-![alt text](image-2.png)
-
-**website**
-![alt text](image.png)
-
-This project demonstrates a real-world CI/CD workflow using
-
-**GIT**,
-**VS Code**,
-**GitHub**,
-**Docker**,
-**Kubernetes** and
-**Amazon Web Services**.
-
----
-
-## ✨ Project Highlights
-
-✔ Dockerized travel website application
-
-✔ CI pipeline using GitHub Actions
-
-✔ Image pushed to Docker Hub
-
-✔ Automated deployment to a Kubernetes cluster
-
-✔ Cluster created using kOps on AWS
-
-✔ External access using Kubernetes LoadBalancer Service
-
----
-
-## 🏗 Architecture Overview
+Needs Node 22. No database to install: an embedded PostgreSQL is used and stored in `.data/`.
 
 ```
-Developer Push → GitHub Actions
-                ↓
-         Docker Image Build
-                ↓
-         Push to Docker Hub
-                ↓
-      kubectl (GitHub Runner)
-                ↓
-     Kubernetes Cluster (kOps on AWS)
-                ↓
-         Public LoadBalancer URL
+npm ci
+npm run dev
 ```
 
----
+To open the admin area, register on the site, stop the server, then run
+`npm run admin:grant -- you@example.com` and start it again.
 
-## 🧰 Tech Stack
+## Works today
 
-| Component            | Tool           |
-| -------------------- | -------------- |
-| Source Control       | GitHub         |
-| CI/CD                | GitHub Actions |
-| Containerization     | Docker         |
-| Container Registry   | Docker Hub     |
-| Orchestration        | Kubernetes     |
-| Cluster Provisioning | kOps           |
-| Cloud                | AWS            |
+- Destination search with month, days, budget, region, type, sorting and pages
+- Destination pages with best months, outline and cost estimate
+- Packages, managed in the admin area, with draft and published states
+- Enquiries stored with a reference and tracked by status
+- Accounts, saved places, enquiry history
+- Admin area with an activity log
 
----
+## Not built yet
 
-## 📁 Repository Structure
+| Version | Planned |
+| --- | --- |
+| 2.1 | Flights and stays through a real supplier API, bookings |
+| 2.2 | JaskAi trip planner, through its own scoped API key |
+| 2.3 | Payments, invoices, email verification and password reset |
+| 2.4 | Wider admin tools |
 
-```
-.
-├── docker/
-│   └── Dockerfile
-├── k8s/
-│   ├── deployment.yaml
-│   └── service.yaml
-└── .github/
-    └── workflows/
-        └── main.yaml
-```
+There are no flight, hotel or payment screens until real suppliers are connected.
 
----
+## Checks
 
-## 🚀 CI/CD Workflow
+`npm run typecheck`, `npm run build`, then `npm test` (uses the built site).
 
-The pipeline is implemented using GitHub Actions and contains three stages:
+## Release
 
-### 1️⃣ Build Stage
+`feature/*` → `develop` → `release/*` → `main`. A tag such as `v2.0.0` publishes a Docker image.
+Deploying is a manual run of the Release workflow. Settings are listed in `.env.example`.
 
-* Checks out the source code
-* Builds the Docker image
-* Saves the image as an artifact
-
-### 2️⃣ Push Stage
-
-* Downloads the image artifact
-* Logs in to Docker Hub
-* Tags the image
-* Pushes the image to Docker Hub
-
-### 3️⃣ Deploy Stage
-
-* Connects to the Kubernetes cluster using kubeconfig
-* Applies Kubernetes manifests
-* Deploys the new application version
-
----
-
-## 🔐 Secrets Used
-
-All secrets are stored in the GitHub **environment** named `Prod1`.
-
-| Secret Name       | Description                         |
-| ----------------- | ----------------------------------- |
-| `DOCKER_USERNAME` | Docker Hub username                 |
-| `DOCKER_PASSWORD` | Docker Hub password or access token |
-| `KUBECONFIG_DATA` | kubeconfig file of the kOps cluster |
-
----
-
-## ☸ Kubernetes Deployment
-
-### Deployment
-
-The application is deployed using:
-
-```
-k8s/deployment.yaml
-```
-
-The container image used:
-
-```
-<docker-username>/travel-website:latest
-```
-
-### Service
-
-The application is exposed using:
-
-```
-k8s/service.yaml
-```
-
-Service type:
-
-```
-LoadBalancer
-```
-
-This allows external access to the website.
-
----
-
-## 🌐 How to Access the Website
-
-After the pipeline finishes successfully:
-
-Run:
-
-```
-kubectl get svc
-```
-
-You will see:
-
-```
-travel-website-service   LoadBalancer   <CLUSTER-IP>   <EXTERNAL-IP>
-```
-
-Open the following in your browser:
-
-```
-http://<EXTERNAL-IP>
-```
-
-This is your live travel website running on Kubernetes.
-
----
-
-## 🔍 Verification Commands
-
-Check pods:
-
-```
-kubectl get pods
-```
-
-Check deployment:
-
-```
-kubectl get deployment
-```
-
-Check service:
-
-```
-kubectl get svc
-```
-
----
-
-## 🔄 CI/CD Workflow Trigger
-
-The pipeline runs when:
-
-* Code is pushed to the `main` branch
-* A pull request is created to `main`
-* Manually triggered using workflow_dispatch
-* Scheduled daily using cron
-
----
-
-## 🔐 Security Note
-
-The GitHub Actions pipeline does **not** access the AWS account directly.
-
-It only communicates with the Kubernetes API server using the provided kubeconfig.
-
-The access level is limited to the permissions defined inside the kubeconfig.
-
----
-
-## 🧠 Learning Outcome
-
-This project demonstrates:
-
-* Real-world CI/CD pipeline design
-* Docker image lifecycle management
-* Artifact based workflows
-* Kubernetes deployment automation
-* kOps based cluster usage
-* Secure usage of GitHub environment secrets
-
----
-
-## 📌 Future Improvements
-
-* Use image tags based on Git commit SHA instead of `latest`
-* Add rollout verification after deployment
-* Add Helm based deployments
-* Introduce Ingress and TLS
-* Add monitoring and logging stack
-
----
-
-## 👨‍💻 Author
-
-**Javed Shaik**
-
-DevOps Engineer
-Hands-on project focused on real production-style DevOps End to End workflows.
+Destination facts and cost ranges in `content/` are editorial and should be reviewed before launch.

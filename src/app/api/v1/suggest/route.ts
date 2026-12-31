@@ -1,0 +1,6 @@
+import { route } from "@/lib/api";
+import { suggest } from "@/lib/catalog";
+export const GET = route(async (req) => {
+  const q = (new URL(req.url).searchParams.get("q") ?? "").trim().slice(0, 60);
+  return q ? suggest(q) : [];
+});

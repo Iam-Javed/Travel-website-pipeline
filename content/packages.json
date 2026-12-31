@@ -1,0 +1,5 @@
+[
+  {"slug":"london-7-days","destination_slug":"london","title":"London in a week","category":"international","days":7,"nights":6,"price_inr":200000,"summary":"Six nights in London, with time for Westminster, the river and the museums.","status":"published"},
+  {"slug":"agra-6-days","destination_slug":"agra","title":"Agra and the Taj Mahal","category":"domestic","days":6,"nights":5,"price_inr":85000,"summary":"Five nights in Agra, slow enough to see the Taj at sunrise and still have days for the fort and Fatehpur Sikri.","status":"published"},
+  {"slug":"sydney-6-days","destination_slug":"sydney","title":"Sydney harbour break","category":"international","days":6,"nights":5,"price_inr":300000,"summary":"Five nights around the harbour, the Opera House and the ocean beaches.","status":"published"}
+]
