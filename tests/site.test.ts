@@ -109,7 +109,7 @@ test("search text is matched literally, in any script, and bad values are ignore
 });
 
 test("pages load, unknown ones are 404, and admin pages are hidden", async () => {
-  for (const p of ["/", "/destinations", "/destinations?budget=1", "/destinations/shimla", "/destinations/munnar", "/packages", "/packages/agra-6-days", "/enquiry", "/login", "/register", "/forgot", "/reset", "/verify", "/compare?a=goa&b=ooty"])
+  for (const p of ["/", "/destinations", "/destinations?budget=1", "/destinations/shimla", "/destinations/munnar", "/packages", "/packages/agra-6-days", "/enquiry", "/login", "/register", "/forgot", "/reset", "/verify", "/compare?a=goa&b=ooty", "/attractions?q=fort", "/packages?category=domestic", "/packages?max=1"])
     assert.equal((await fetch(BASE + p)).status, 200, p);
   for (const p of ["/nope", "/destinations/nope", "/packages/nope", "/admin", "/admin/packages", "/admin/activity"])
     assert.equal((await fetch(BASE + p)).status, 404, p);
@@ -213,6 +213,31 @@ test("email: confirm an address, reset a password, and give nothing away", async
   assert.equal((await page("/account", c)).to, "/login", "signed out everywhere");
   assert.equal((await call("POST", "/api/v1/auth/login", { email: "priya@example.com", password: "long enough pw" })).status, 401);
   assert.equal((await call("POST", "/api/v1/auth/login", { email: "priya@example.com", password: "another good pw" })).status, 200);
+});
+
+test("packages, attractions and saved searches", async () => {
+  const packs = async (q: string) => (await call("GET", `/api/v1/packages?${q}`)).json.data.map((p: { slug: string }) => p.slug);
+  assert.deepEqual(await packs(""), ["agra-6-days", "london-7-days", "sydney-6-days"]);
+  assert.deepEqual(await packs("category=international&sort=price-desc"), ["sydney-6-days", "london-7-days"]);
+  assert.deepEqual(await packs("max=200000&days=6"), ["agra-6-days"]);
+  assert.equal((await packs("category=nope&max=-1")).length, 3);
+
+  const sights = async (q: string) => (await call("GET", `/api/v1/attractions?${q}`)).json.data as { name: string; slug: string }[];
+  assert.equal((await sights("")).length, 66);
+  assert.deepEqual((await sights("q=vittala")).map((x) => [x.name, x.slug]), [["Vittala Temple", "hampi"]]);
+  assert.deepEqual([...new Set((await sights("q=kerala")).map((x) => x.slug))], ["kochi", "munnar"]);
+  assert.equal((await sights("q=%25")).length, 0);
+
+  const c = await register("Sana"), nosy = await register("Noor");
+  assert.equal((await call("POST", "/api/v1/me/searches", { filters: {} }, { cookie: c })).status, 422);
+  for (let i = 0; i < 2; i++) assert.equal((await call("POST", "/api/v1/me/searches", { filters: { theme: "beach", month: 1, evil: "<script>" } }, { cookie: c })).status, 200);
+  const html = (await page("/account", c)).html;
+  assert.ok(html.includes("Beach, January") && html.includes("/destinations?theme=beach&amp;month=1") && !html.includes("evil"));
+  const id = html.match(/me\\?\/searches\\?\/([0-9a-f-]{36})/)![1];
+  await call("DELETE", `/api/v1/me/searches/${id}`, undefined, { cookie: nosy });
+  assert.ok((await page("/account", c)).html.includes("Beach, January"));
+  await call("DELETE", `/api/v1/me/searches/${id}`, undefined, { cookie: c });
+  assert.ok(!(await page("/account", c)).html.includes("Beach, January"));
 });
 
 test("trips: drafted from plain words, edited, private, and safe against old tabs", async () => {

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ActionButton } from "@/components/small-actions";
 import { currentUser } from "@/lib/auth";
 import { query } from "@/lib/db";
-import { cap, plural } from "@/lib/format";
+import { cap, plural, searchLink } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Your account" };
 type Row = { ref: string; what: string | null; travellers: number; status: string; quote: string | null; created: string };
@@ -19,6 +20,7 @@ export default async function Page() {
        FROM enquiries e LEFT JOIN packages p ON p.id = e.package_id LEFT JOIN destinations d ON d.slug = e.destination_slug LEFT JOIN quotes q ON q.enquiry_id = e.id
        WHERE e.user_id = $1 ORDER BY e.created_at DESC LIMIT 100`, [user.id]),
   ]);
+  const searches = await query<{ id: string; label: string; filters: object }>("SELECT id, label, filters FROM saved_searches WHERE user_id = $1 ORDER BY created_at DESC", [user.id]);
   return (
     <div className="wrap section" style={{ display: "grid", gap: "var(--s6)" }}>
       <div><h1>{user.name}</h1><p className="muted">{user.email}</p><p className="actions" style={{ marginTop: 10 }}><Link className="button" href="/trips">Your trips</Link><Link className="button plain" href="/account/settings">Settings</Link></p></div>
@@ -32,6 +34,9 @@ export default async function Page() {
         {saved.length ? <><p className="muted">{plural(saved.length, "place")}</p><ul className="stack">{saved.map((d) => <li key={d.slug}><Link href={`/destinations/${d.slug}`}>{d.name}</Link>, {d.place}</li>)}</ul></>
           : <p>Open any place and choose Save this place. <Link href="/destinations">Browse destinations</Link></p>}
       </section>
+      {searches.length > 0 && <section className="stack"><h2>Saved searches</h2>
+        {searches.map((x) => <div className="actions" key={x.id}><Link href={searchLink(x.filters)} style={{ marginRight: "auto" }}>{x.label}</Link><ActionButton url={`/api/v1/me/searches/${x.id}`} method="DELETE" busy="Removing" plain>Remove</ActionButton></div>)}
+      </section>}
     </div>
   );
 }

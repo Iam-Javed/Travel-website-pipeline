@@ -8,9 +8,9 @@ A line moves to Done only when it is tested. "Blocked" names what is missing, an
 | Area | What |
 | --- | --- |
 | Preservation | `legacy/v1.0.0` branch, verified identical to `main` |
-| Search | Text in any script, month, days, budget, region, type, sorting, pages, suggestions, recent searches, compare up to three places |
+| Search | Text in any script, month, days, budget, region, type, sorting, pages, suggestions, recent and saved searches, compare up to three places, 66 attractions |
 | Destinations | 22 guides with months, costs, outline, transport; editable by staff |
-| Packages | Drafts, publishing, day plans, inclusions; categories stored |
+| Packages | Drafts, publishing, day plans, inclusions; filters by kind, price and length |
 | Enquiries and quotes | Reference, status, written quote with an end date, one-time answer by the customer, no change after acceptance |
 | Trips | Draft from plain words with its assumptions stated, day editor, costs against budget, print, changes suggested by JaskAi and accepted by the customer |
 | Accounts | Sign-in, two-step sign-in, name, password, travellers, saved places, data download, deletion |
@@ -29,19 +29,16 @@ A line moves to Done only when it is tested. "Blocked" names what is missing, an
 | Flights | Account and test key with a flight supplier | Owner |
 | Hotels, transport, activities with live prices | Supplier accounts | Owner |
 | Payments, refunds, invoices | Payment provider account, business and tax details | Owner |
+| Photos for 18 destinations | Licensed images | Owner |
 | Merge to `main` | `v1.0.0-legacy` tag on GitHub | Owner, one git command |
 | Speed on real phones | Visits from real devices, then Admin, Health | Owner and testers |
 | Rest of the specification | The file ends in section 8 | Owner |
 
 ## Next, nothing missing
 
-1. Package filters by category, price and length
-2. Attractions as their own searchable pages
-3. Photos for the 18 destinations without one (needs licensed images)
-4. Saved searches in the account
-5. Destination text in Hindi, Tamil and Telugu
-6. Talking over JaskAi to interrupt it (now: tap to interrupt)
-7. Promotions and supplier records, once there is something to sell through them
+1. Destination text in Hindi, Tamil and Telugu, then a review by someone who speaks each
+2. Talking over JaskAi to interrupt it (now: tap to interrupt)
+3. Promotions and supplier records, once there is something to sell through them
 
 ## Known limits
 

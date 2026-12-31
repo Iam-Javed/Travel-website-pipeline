@@ -3,9 +3,10 @@ import Link from "next/link";
 import { Board } from "@/components/board";
 import { FilterSheet } from "@/components/filters";
 import { Pending } from "@/components/pending";
-import { RecentSearches } from "@/components/small-actions";
+import { ActionButton, RecentSearches } from "@/components/small-actions";
+import { currentUser } from "@/lib/auth";
 import { searchDestinations } from "@/lib/catalog";
-import { cap, inr, plural } from "@/lib/format";
+import { inr, plural, searchLabel, searchLink } from "@/lib/format";
 import { MONTHS, searchInput } from "@/lib/schemas";
 
 export const metadata: Metadata = { title: "Destinations" };
@@ -14,12 +15,9 @@ type Query = Promise<Record<string, string | string[] | undefined>>;
 export default async function Page({ searchParams }: { searchParams: Query }) {
   const s = searchInput.parse(await searchParams);
   const r = await searchDestinations(s);
-  const link = (page: number) => {
-    const q = new URLSearchParams();
-    for (const [k, v] of Object.entries({ ...s, page })) if (v) q.set(k, String(v));
-    return `/destinations?${q}`;
-  };
-  const label = [s.q, s.theme && cap(s.theme), s.region && (s.region === "india" ? "India" : "Abroad"), s.month && MONTHS[s.month - 1], s.days && plural(s.days, "day"), s.budget && inr(s.budget)].filter(Boolean).join(", ");
+  const link = (page: number) => searchLink({ ...s, page });
+  const label = searchLabel(s);
+  const user = await currentUser();
   return (
     <div className="wrap section">
       {label && r.total > 0 && <RecentSearches now={{ label, href: link(1) }} />}
@@ -29,6 +27,8 @@ export default async function Page({ searchParams }: { searchParams: Query }) {
       <div className="results">
         <FilterSheet s={s} />
         <div>
+          <p className="actions small" style={{ marginBottom: 16 }}><Link href="/attractions">Search attractions</Link><Link href="/compare">Compare places</Link>
+            {user && label && <ActionButton url="/api/v1/me/searches" data={{ filters: s }} busy="Saving" done="Saved to your account." plain>Save this search</ActionButton>}</p>
           {r.items.length === 0 ? (
             <div className="notice stack">
               <h2>No place matches all of that</h2>

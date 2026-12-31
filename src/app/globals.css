@@ -292,3 +292,10 @@ body:has(.jask.open) .ask-jaskai, body:has(.peek) .ask-jaskai { visibility: hidd
 @media print { .site-head, .site-foot, .bottom-nav, .ask-jaskai, .trip-bar, .jask, .peek, .no-print, .icon { display: none !important; } body { padding: 0; } input, textarea, select { border: 0; padding: 0; } }
 .planner .hint a { color: #fff; } .planner .hint .link-button { padding: 0; text-decoration: underline; }
 .planner .hint a, .planner .hint .link-button { padding-block: 6px; }
+tbody th { font-size: 15px; border-bottom: 1px solid var(--line); vertical-align: top; padding-block: 12px; white-space: normal; }
+.pack-filters { display: flex; flex-wrap: wrap; gap: var(--s4); align-items: end; }
+.pack-filters > div { flex: 1 1 170px; }
+.sight-groups { columns: 340px auto; column-gap: var(--s6); }
+.sight-groups section { break-inside: avoid; border-top: 3px solid var(--ink); padding: 12px 0 var(--s5); }
+.sight-groups h2 { font-size: 24px; } .sight-groups h2 a { color: inherit; }
+.sight-groups h3 { font-size: 18px; }

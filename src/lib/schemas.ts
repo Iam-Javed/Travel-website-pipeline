@@ -155,3 +155,13 @@ export const quoteInput = z.object({
   total: z.coerce.number("Enter the total in rupees.").int().min(1, "Enter the total in rupees.").max(100_000_000),
   details: text("what the price includes", 4000), validUntil: z.iso.date("Pick a date."),
 });
+
+export const packageSearch = z.object({
+  category: z.enum(CATEGORIES).optional().catch(undefined), max: num(100_000_000), days: num(60),
+  sort: z.enum(["price", "price-desc", "days"]).default("price").catch("price"),
+});
+export const sightSearch = z.object({
+  q: z.string().trim().max(80).optional().catch(undefined), theme: z.enum(THEMES).optional().catch(undefined),
+  region: z.enum(["india", "international"]).optional().catch(undefined),
+});
+export const savedSearchInput = z.object({ filters: searchInput.omit({ page: true }) });

@@ -12,13 +12,14 @@ export const PUT = route(async (req) => {
 export const GET = route(async () => {
   const u = await requireUser();
   const mine = (sql: string) => query(sql, [u.id]);
-  const [profile, travellers, trips, saved, enquiries, jaskai] = await Promise.all([
+  const [profile, travellers, trips, saved, enquiries, jaskai, searches] = await Promise.all([
     mine("SELECT name, email, created_at, email_verified_at, voice FROM users WHERE id = $1"), mine("SELECT name, age_group, needs FROM travellers WHERE user_id = $1"),
     mine("SELECT title, start_date, travellers, budget_inr, days, notes, updated_at FROM trips WHERE user_id = $1"), mine("SELECT destination_slug, created_at FROM saved_destinations WHERE user_id = $1"),
     mine("SELECT e.ref, e.name, e.email, e.phone, e.travellers, e.travel_month, e.message, e.status, e.created_at, q.total_inr, q.details, q.status AS quote_status FROM enquiries e LEFT JOIN quotes q ON q.enquiry_id = e.id WHERE e.user_id = $1"),
     mine("SELECT created_at, page, outcome, question, answer FROM jaskai_calls WHERE user_id = $1"),
+    mine("SELECT label, filters FROM saved_searches WHERE user_id = $1"),
   ]);
-  return { profile: profile[0], travellers, trips, saved, enquiries, jaskai };
+  return { profile: profile[0], travellers, trips, saved, enquiries, jaskai, searches };
 });
 export const DELETE = route(async (req) => {
   const u = await requireUser();

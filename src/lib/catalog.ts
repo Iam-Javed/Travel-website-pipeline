@@ -59,6 +59,16 @@ const PACKAGE = "SELECT p.*, d.name AS destination, d.photo FROM packages p JOIN
 const readPackages = (opts: { drafts?: boolean; destination?: string } = {}) =>
   query<Package>(`${PACKAGE} WHERE ($1::boolean OR p.status = 'published') AND ($2::text IS NULL OR p.destination_slug = $2) ORDER BY p.price_inr`,
     [opts.drafts ?? false, opts.destination ?? null]);
+type PackageSearch = { category?: string; max?: number; days?: number; sort: "price" | "price-desc" | "days" };
+const PACK_SORT = { price: "p.price_inr", "price-desc": "p.price_inr DESC", days: "p.days, p.price_inr" };
+export const searchPackages = cached("package-search", (s: PackageSearch) =>
+  query<Package>(`${PACKAGE} WHERE p.status = 'published' AND ($1::text IS NULL OR p.category = $1) AND ($2::int IS NULL OR p.price_inr <= $2) AND ($3::int IS NULL OR p.days <= $3)
+    ORDER BY ${PACK_SORT[s.sort]}, p.title`, [s.category ?? null, s.max ?? null, s.days ?? null]));
+export type Sight = { name: string; text: string; slug: string; destination: string; place: string };
+export const searchSights = cached("sights", (s: { q?: string; theme?: string; region?: string }) =>
+  query<Sight>(`SELECT x->>'name' AS name, x->>'text' AS text, d.slug, d.name AS destination, d.place FROM destinations d, jsonb_array_elements(d.sights) x
+    WHERE ($1::text IS NULL OR x->>'name' ILIKE $1 OR x->>'text' ILIKE $1 OR d.name ILIKE $1 OR d.place ILIKE $1) AND ($2::text IS NULL OR $2 = ANY(d.themes)) AND ($3::text IS NULL OR d.region = $3)
+    ORDER BY d.name, x->>'name'`, [s.q ? `%${escapeLike(s.q)}%` : null, s.theme ?? null, s.region ?? null]));
 const cachedPackages = cached("packages", readPackages);
 export const listPackages: typeof readPackages = (opts = {}) => (opts.drafts ? readPackages(opts) : cachedPackages(opts));
 export const getPackage = cached("package", async (slug: string) =>
