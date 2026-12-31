@@ -43,6 +43,8 @@ There are no flight, hotel or payment screens until real suppliers are connected
 ## Release
 
 `feature/*` → `develop` → `release/*` → `main`. A tag such as `v2.0.0` publishes a Docker image.
-Deploying is a manual run of the Release workflow. Settings are listed in `.env.example`.
+Deploying is a manual run of the Release workflow. 
+The live site runs on Vercel (`vercel.json`): each build applies new migrations first, and stops if there is no database.
+Settings are listed in `.env.example`.
 
 Destination facts and cost ranges in `content/` are editorial and should be reviewed before launch.

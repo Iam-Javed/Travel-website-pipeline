@@ -33,7 +33,8 @@ async function connect(): Promise<Db> {
       close: () => pool.end(),
     };
   }
-  if (process.env.NODE_ENV === "production" && process.env.ALLOW_EMBEDDED_DB !== "1") {
+  // On Vercel the disk is thrown away, so never fall back to the embedded database there.
+  if ((process.env.NODE_ENV === "production" || process.env.VERCEL) && process.env.ALLOW_EMBEDDED_DB !== "1") {
     throw new Error("DATABASE_URL is required in production");
   }
   // Laptop and test mode: real PostgreSQL compiled to WebAssembly, no server to install.
