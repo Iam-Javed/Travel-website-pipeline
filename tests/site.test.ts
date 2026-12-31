@@ -109,7 +109,7 @@ test("search text is matched literally, in any script, and bad values are ignore
 });
 
 test("pages load, unknown ones are 404, and admin pages are hidden", async () => {
-  for (const p of ["/", "/destinations", "/destinations?budget=1", "/destinations/shimla", "/destinations/munnar", "/packages", "/packages/agra-6-days", "/enquiry", "/login", "/register", "/forgot", "/reset", "/verify", "/compare?a=goa&b=ooty", "/attractions?q=fort", "/packages?category=domestic", "/packages?max=1"])
+  for (const p of ["/", "/destinations", "/destinations?budget=1", "/destinations/shimla", "/destinations/munnar", "/packages", "/packages/agra-6-days", "/enquiry", "/login", "/register", "/forgot", "/reset", "/verify", "/compare?a=goa&b=ooty", "/attractions?q=fort", "/packages?category=domestic", "/packages?max=1", "/flights", "/flights?from=Chennai&to=Dubai&depart=2099-01-01", "/flights?depart=junk&cabin=nope", "/stays", "/stays?to=Goa"])
     assert.equal((await fetch(BASE + p)).status, 200, p);
   for (const p of ["/nope", "/destinations/nope", "/packages/nope", "/admin", "/admin/packages", "/admin/activity"])
     assert.equal((await fetch(BASE + p)).status, 404, p);
@@ -129,6 +129,27 @@ test("an enquiry is stored, and mistakes are named field by field", async () => 
   assert.equal(bad.status, 422);
   assert.deepEqual(Object.keys(bad.json.error.fields).sort(), ["email", "phone", "travellers"]);
   assert.equal((await call("POST", "/api/v1/enquiries", { ...enquiry, destination: "atlantis" })).status, 422);
+});
+
+test("flight and stay requests are checked, stored as asked, and shown to the person and to staff", async () => {
+  const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const who = { name: "Asha Rao", email: "asha.f@example.com", phone: "9876543210", travellers: "2" };
+  const flight = { ...who, kind: "flight", from: "Chennai", to: "Dubai", depart: day(20), until: day(27), cabin: "Business" };
+  const me = await call("POST", "/api/v1/auth/register", { name: "Asha", email: "asha.f@example.com", password: "long enough pw" });
+  const ok = await call("POST", "/api/v1/enquiries", flight, { cookie: me.cookie });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  assert.equal((await call("POST", "/api/v1/enquiries", { ...who, kind: "stay", to: "Goa", depart: day(20), until: day(22), rooms: "2" }, { cookie: me.cookie })).status, 200);
+  const own = (await page("/account", me.cookie!)).html;
+  assert.ok(own.includes("Chennai") && own.includes("Dubai") && own.includes("Goa"));
+  for (const bad of [{ ...flight, from: "" }, { ...flight, depart: day(-3) }, { ...flight, until: day(10) }, { ...flight, to: "" }, { ...who, kind: "stay", to: "Goa", depart: day(5), until: "" }])
+    assert.equal((await call("POST", "/api/v1/enquiries", bad)).status, 422, JSON.stringify(bad));
+  assert.ok(!/₹|Rs/.test((await page("/flights?from=Chennai&to=Dubai", "")).html.replace(/<script[\s\S]*?<\/script>/g, "")), "no invented fares");
+});
+
+test("speed reports take only known measures", async () => {
+  const v = (metric: string, value: number) => call("POST", "/api/v1/vitals", { metric, value, page: "/", device: "phone" });
+  for (const [m, n] of [["FPS", 89.6], ["LATE", 1.2], ["INP", 40]] as const) assert.ok((await v(m, n)).status < 300, m);
+  assert.ok((await v("NOPE", 1)).status >= 400);
 });
 
 test("accounts: register, sign in, save, see only your own things, sign out", async () => {

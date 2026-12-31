@@ -118,7 +118,7 @@ export function TripEditor({ trip, low, high, place, jaskai }: Props) {
         </div>
       </section>
       <div className="trip-bar dark"><span role={note?.bad ? "alert" : "status"}>{note?.text ?? (dirty ? "Unsaved changes" : "All changes saved")}</span>
-        <button className="button yellow" disabled={!dirty || busy === "save"} onClick={save}>{busy === "save" ? "Saving" : "Save trip"}</button></div>
+        <button className="button" disabled={!dirty || busy === "save"} onClick={save}>{busy === "save" ? "Saving" : "Save trip"}</button></div>
     </div>
   );
 }

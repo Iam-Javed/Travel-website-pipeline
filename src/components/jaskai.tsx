@@ -1,5 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
+import { Orb } from "./orb";
 import { useEffect, useState } from "react";
 
 // Loaded only when someone signs in or opens it, so visitors never download it.
@@ -23,4 +24,4 @@ export function Jaskai() {
   }, []);
   return state.greet || state.openAt ? <Panel greet={state.greet} openAt={state.openAt} /> : null;
 }
-export const JaskaiButton = () => <button className="ask-jaskai button yellow" onClick={openJaskai}>Ask JaskAi</button>;
+export const JaskaiButton = () => <button className="ask-jaskai" onClick={openJaskai}><Orb size={30} />Ask JaskAi</button>;

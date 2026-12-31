@@ -74,7 +74,7 @@ export const destinationInput = z.object({
   note: z.string().trim().max(600).default(""),
 }).refine((d) => d.budgetHigh >= d.budgetLow, { path: ["budgetHigh"], message: "This can't be below the lower cost." });
 export const vitalsInput = z.object({
-  metric: z.enum(["LCP", "INP", "CLS", "FCP", "TTFB"]),
+  metric: z.enum(["LCP", "INP", "CLS", "FCP", "TTFB", "FPS", "LATE"]),
   value: z.number().min(0).max(600_000),
   page: z.string().regex(/^\/[a-z/[\]-]{0,60}$/),
   device: z.enum(["phone", "tablet", "computer"]),
@@ -165,3 +165,23 @@ export const sightSearch = z.object({
   region: z.enum(["india", "international"]).optional().catch(undefined),
 });
 export const savedSearchInput = z.object({ filters: searchInput.omit({ page: true }) });
+
+export const CABINS = ["Economy", "Premium economy", "Business", "First"] as const;
+const place80 = z.string().trim().max(80).optional();
+const dayText = z.iso.date("Pick a date.").or(z.literal("")).optional();
+export const requestInput = enquiryInput.extend({
+  kind: z.enum(["trip", "flight", "stay"]).default("trip"),
+  from: place80, to: place80, depart: dayText, until: dayText, cabin: z.enum(CABINS).optional(), rooms: z.coerce.number().int().min(1).max(20).optional(),
+}).superRefine((v, c) => {
+  const need = (k: "from" | "to" | "depart" | "until", message: string) => { if (!v[k]) c.addIssue({ code: "custom", path: [k], message }); };
+  if (v.kind === "flight") { need("from", "Enter where you fly from."); need("to", "Enter where you fly to."); need("depart", "Pick a date."); }
+  if (v.kind === "stay") { need("to", "Enter where you want to stay."); need("depart", "Pick a date."); need("until", "Pick a date."); }
+  // Today in India, where most travellers here are.
+  const today = new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
+  if (v.kind !== "trip" && v.depart && v.depart < today) c.addIssue({ code: "custom", path: ["depart"], message: "Pick today or a later date." });
+  if (v.kind !== "trip" && v.depart && v.until && (v.until < v.depart || (v.kind === "stay" && v.until === v.depart))) c.addIssue({ code: "custom", path: ["until"], message: "This must be later." });
+});
+export type RequestDetails = { from?: string; to?: string; depart?: string; until?: string; cabin?: string; rooms?: number };
+const soft = z.string().trim().max(80).optional().catch(undefined), softDay = z.iso.date().optional().catch(undefined);
+/** From the address bar: anything odd is ignored. */
+export const requestStart = z.object({ from: soft, to: soft, depart: softDay, until: softDay, cabin: z.enum(CABINS).optional().catch(undefined), rooms: num(20) });

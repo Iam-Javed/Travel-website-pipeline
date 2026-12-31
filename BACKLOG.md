@@ -18,16 +18,17 @@ A line moves to Done only when it is tested. "Blocked" names what is missing, an
 | Owner and staff | One protected owner, administrators with separate permissions, activity log |
 | JaskAi | Greeting, voice and text, page awareness, facts from this site only, control centre, limits, history |
 | Mobile | Bottom navigation, sheets, no accessibility violations found by axe-core on the pages checked |
-| Motion | Home slideshow, swipeable galleries, photos and boards that grow into the next page, left and right page movement, JaskAi's easing throughout, off for people who prefer less motion |
+| Design 3.0 | Photo-first pages, floating search panel with five tabs, floating dock, voice stage for JaskAi, dark control room with daily charts from real records |
+| Flights and stays | Requests answered by a person with a written quote. No fares are shown |
+| Motion | Home slideshow, full-screen photos with pinch, double-tap and drag to close, photos that grow into the next page, left and right page movement, JaskAi's easing throughout, off for people who prefer less motion |
 | Security | Same-site checks, rate limits, content security policy, encrypted authenticator secrets |
 
 ## Blocked
 
 | What | Missing | Who |
 | --- | --- | --- |
-| JaskAi answers | `JASKAI_TOKEN` | Owner, in JaskAi settings |
-| All email | `SMTP_URL` and `MAIL_FROM` | Owner, a mailbox app password |
-| Flights | Account and test key with a flight supplier | Owner |
+| All email | `SMTP_URL` | Owner, a mailbox app password |
+| Live flight fares | Account and test key with a flight supplier | Owner |
 | Hotels, transport, activities with live prices | Supplier accounts | Owner |
 | Payments, refunds, invoices | Payment provider account, business and tax details | Owner |
 | Photos for 18 destinations | Licensed images | Owner |
@@ -45,4 +46,4 @@ A line moves to Done only when it is tested. "Blocked" names what is missing, an
 
 - Destination facts and costs are editorial and not yet reviewed by the owner.
 - `script-src` allows inline scripts, which the framework needs without per-request nonces.
-- Speeds measured so far come from Chrome with a slowed processor, not from phones.
+- Lab speeds come from Chrome with a slowed processor. Admin, Health shows what visitors' own screens report, frame rate included; 90 frames a second counts as proven only there.

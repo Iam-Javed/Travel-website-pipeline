@@ -3,22 +3,23 @@ import { notFound } from "next/navigation";
 import { ApiForm, Field } from "@/components/api-form";
 import { staffOnly } from "@/lib/admin";
 import { query } from "@/lib/db";
-import { cap, inr } from "@/lib/format";
+import { cap, inr, requestText } from "@/lib/format";
+import type { RequestDetails } from "@/lib/schemas";
 
-type Row = { id: string; ref: string; what: string | null; name: string; email: string; phone: string; travellers: number; travel_month: string | null; message: string; has_account: boolean; total: number | null; details: string | null; until: string | null; quote: string | null };
+type Row = { id: string; ref: string; what: string | null; kind: string; asked: RequestDetails; name: string; email: string; phone: string; travellers: number; travel_month: string | null; message: string; has_account: boolean; total: number | null; details: string | null; until: string | null; quote: string | null };
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   await staffOnly("enquiries");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const [e] = await query<Row>(
-    `SELECT e.id, e.ref, COALESCE(p.title, d.name) AS what, e.name, e.email, e.phone, e.travellers, e.travel_month, e.message, e.user_id IS NOT NULL AS has_account,
+    `SELECT e.id, e.ref, COALESCE(p.title, d.name) AS what, e.kind, e.details AS asked, e.name, e.email, e.phone, e.travellers, e.travel_month, e.message, e.user_id IS NOT NULL AS has_account,
        q.total_inr AS total, q.details, to_char(q.valid_until, 'YYYY-MM-DD') AS until, q.status AS quote
      FROM enquiries e LEFT JOIN packages p ON p.id = e.package_id LEFT JOIN destinations d ON d.slug = e.destination_slug LEFT JOIN quotes q ON q.enquiry_id = e.id WHERE e.id = $1`, [id]);
   if (!e) notFound();
   return (
     <div className="stack" style={{ maxWidth: 640 }}>
       <p><Link href="/admin/enquiries">All enquiries</Link></p>
-      <h2>{e.ref}: {e.what ?? "Not decided"}</h2>
+      <h2>{e.ref}: {requestText(e.kind, e.asked) ?? e.what ?? "Not decided"}</h2>
       <p>{e.name}, <a href={`mailto:${e.email}`}>{e.email}</a>, {e.phone}<br />{e.travellers} travelling{e.travel_month ? `, ${e.travel_month}` : ""}</p>
       {e.message && <p className="notice pre">{e.message}</p>}
       <h2>Quote{e.quote ? `: ${e.quote}` : ""}</h2>

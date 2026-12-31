@@ -2,6 +2,7 @@
 import Form from "next/form";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cap } from "@/lib/format";
+import { Icon } from "./icon";
 import { useSheet } from "@/lib/use-sheet";
 import { MONTHS, THEMES, type Search } from "@/lib/schemas";
 
@@ -20,7 +21,7 @@ export function FilterSheet({ s }: { s: Search }) {
   const count = [s.q, s.region, s.theme, s.month, s.days, s.budget].filter(Boolean).length;
   return (
     <>
-      <button className="button plain filter-open" onClick={() => setOpen(true)} aria-expanded={open}>{count ? `Filters (${count})` : "Filters"}</button>
+      <button className="button plain filter-open" onClick={() => setOpen(true)} aria-expanded={open}><Icon name="tune" />{count ? `Filters (${count})` : "Filters"}</button>
       <div className={`scrim filter-scrim${open ? " open" : ""}`} onClick={close} aria-hidden="true" />
       <div className={`filter-sheet${open ? " open" : ""}`} ref={sheet} inert={small && !open}>
         <div className="grip" ref={grip}><strong>Filters</strong><button className="icon" onClick={close}>Done</button></div>

@@ -57,3 +57,8 @@ The live site runs on Vercel (`vercel.json`): each build applies new migrations 
 Settings are listed in `.env.example`.
 
 Destination facts and cost ranges in `content/` are editorial and should be reviewed before launch.
+
+## Pictures and letters made by scripts
+
+- `npm run scenes` draws `public/scenes` for places that have no photo yet.
+- `python3 scripts/name-fonts.py` cuts the script fonts down to the letters in `content/destinations.json`. Run it after changing a place name.

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ViewTransition } from "react";
 import { EnquiryForm } from "@/components/enquiry-form";
 import { Photo } from "@/components/photo";
+import { Scene } from "@/components/scene";
 import { currentUser } from "@/lib/auth";
 import { getPackage } from "@/lib/catalog";
 import { shot } from "@/lib/photos";
@@ -23,12 +24,16 @@ export default async function Page({ params }: Props) {
   const user = await currentUser();
   return (
     <>
-      {p.photo && <ViewTransition name={`pack-${p.slug}`} share="photo-move" default="none"><div className="gallery"><Photo photo={shot(p.photo)} sizes="100vw" first /></div></ViewTransition>}
-      <div className="wrap split" style={{ paddingTop: "var(--s6)" }}>
+      <div className="immersive">
+        <ViewTransition name={`pack-${p.slug}`} share="photo-move" default="none"><div className="strip">{p.photo ? <Photo photo={shot(p.photo)} sizes="100vw" first /> : <Scene slug={p.destination_slug} first />}</div></ViewTransition>
+        <div className="hero-shade" aria-hidden="true" />
+        <div className="wrap hero-text"><p className="hero-place">{p.destination}</p><h1 className="huge long">{p.title}</h1></div>
+      </div>
+      <div className="page-sheet">
+      <div className="wrap split">
         <div style={{ display: "grid", gap: "var(--s6)" }}>
           <div className="stack">
-            <h1>{p.title}</h1>
-            <p>{p.summary}</p>
+            <p className="lead">{p.summary}</p>
             <p className="sum">From {inr(p.price_inr)}</p>
             <p className="muted">{p.days} days, {p.nights} nights in <Link href={`/destinations/${p.destination_slug}`}>{p.destination}</Link>. This is a starting price; dates, group size and hotel change it.</p>
           </div>
@@ -38,6 +43,7 @@ export default async function Page({ params }: Props) {
           {p.inclusions.length === 0 && <p className="notice">What&apos;s included will be listed in your quote. Ask about flights, meals and visas in your message if they matter to you.</p>}
         </div>
         <aside className="panel stack"><h2>Ask for a quote</h2><EnquiryForm user={user && { name: user.name, email: user.email }} packageId={p.id} /></aside>
+      </div>
       </div>
     </>
   );

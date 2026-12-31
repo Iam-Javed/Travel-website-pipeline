@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { FastLink as Link } from "@/components/fast-link";
 import { ViewTransition } from "react";
-import { Board } from "@/components/board";
 import { FilterSheet } from "@/components/filters";
-import { Pending } from "@/components/pending";
+import { PlaceCard } from "@/components/place-card";
 import { ActionButton, RecentSearches } from "@/components/small-actions";
 import { currentUser } from "@/lib/auth";
 import { searchDestinations } from "@/lib/catalog";
@@ -38,18 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Query }) {
             </div>
           ) : (
             <div className="places">
-              {r.items.map((d) => {
-                const days = s.days ?? d.ideal_days;
-                return (
-                  <ViewTransition key={d.slug} enter="card-in" exit="card-out" default="card-move">
-                  <article className="place">
-                    <h2><Link href={`/destinations/${d.slug}`} aria-label={`${d.name}, ${d.place}`}><Board place={d} /><Pending /></Link></h2>
-                    <p>{d.summary}</p>
-                    <p className="facts">{d.place === d.name ? "" : `${d.place}. `}{plural(days, "day")} from about {inr(d.budget_low * days)} a person</p>
-                  </article>
-                  </ViewTransition>
-                );
-              })}
+              {r.items.map((d) => <ViewTransition key={d.slug} enter="card-in" exit="card-out" default="card-move"><article className="place"><PlaceCard d={d} days={s.days} /></article></ViewTransition>)}
             </div>
           )}
           {r.pages > 1 && (

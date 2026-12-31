@@ -21,6 +21,7 @@ const config: NextConfig = {
           },
         ],
       },
+      { source: "/(scenes|fonts)/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }] },
       { source: "/photos/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }] },
     ];
   },

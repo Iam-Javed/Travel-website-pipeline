@@ -5,6 +5,8 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { inr } from "@/lib/format";
 import { LANGUAGES, type Card, type JaskaiSession, type Lang, type VoicePrefs } from "@/lib/schemas";
 import { canListen, canSpeak, listen, speak, stopSpeaking, unlockSpeech, voicesFor } from "@/lib/speech";
+import { Icon } from "./icon";
+import { Orb } from "./orb";
 import { useSheet } from "@/lib/use-sheet";
 
 type Line = { id: number; role: "user" | "assistant"; content: string; cards?: Card[]; trouble?: boolean };
@@ -30,7 +32,6 @@ const Bubble = memo(function Bubble({ l, onGo, fresh }: { l: Line; onGo: () => v
     </li>
   );
 });
-const Wave = ({ mode }: { mode: Mode }) => <span className={`wave ${mode}`} aria-hidden="true"><i /><i /><i /><i /><i /></span>;
 
 export default function JaskaiPanel({ greet, openAt }: { greet: boolean; openAt: number }) {
   const page = usePathname();
@@ -46,6 +47,7 @@ export default function JaskaiPanel({ greet, openAt }: { greet: boolean; openAt:
   const [text, setText] = useState("");
   const [prefs, setPrefs] = useState<VoicePrefs>({});
   const [settings, setSettings] = useState(false);
+  const [chat, setChat] = useState(!canListen());
   const sheet = useRef<HTMLElement>(null), grip = useRef<HTMLElement>(null), end = useRef<HTMLDivElement>(null), box = useRef<HTMLInputElement>(null);
   const id = useRef(0), talking = useRef(false), stopEar = useRef(() => {}), request = useRef<AbortController | null>(null), greeted = useRef(false);
   const lang = prefs.lang && s?.languages.includes(prefs.lang) ? prefs.lang : "en-IN";
@@ -98,7 +100,7 @@ export default function JaskaiPanel({ greet, openAt }: { greet: boolean; openAt:
   }, [s, greet, add, say, save]);
 
   useEffect(() => { if (openAt) { setOpen(true); setPeek(false); } }, [openAt]);
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [lines, open, heard, mode]);
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [lines, open, heard, mode, chat]);
   const close = useCallback(() => { setOpen(false); quiet(); }, [quiet]);
   useSheet(sheet, grip, open, close);
   useEffect(() => { if (open && matchMedia("(min-width: 901px)").matches) box.current?.focus(); }, [open]);
@@ -145,47 +147,62 @@ export default function JaskaiPanel({ greet, openAt }: { greet: boolean; openAt:
   const replay = () => { if (last) { setBlocked(false); setHint(""); void say(last.content); } };
   const toggle = () => { const on = !voiceOn; if (!on) stopSpeaking(); else unlockSpeech(); save({ on }); };
 
-  if (!s && !problem) return openAt ? <aside className="jask open" ref={sheet} aria-label="JaskAi"><p className="jask-wait">Connecting</p></aside> : null;
+  const asked = lines.findLast((l) => l.role === "user");
+  const newest = lines.at(-1);
+  if (!s && !problem) return openAt ? <aside className="jask open" ref={sheet} aria-label="JaskAi"><div className="stage"><Orb mode="thinking" size={150} /><p>Connecting</p></div></aside> : null;
   return (
     <>
       {peek && !open && last && (
         <aside className="peek" aria-label="Welcome from JaskAi">
-          <Wave mode={mode} />
+          <Orb mode={mode} size={52} />
           <p role="status">{last.content}</p>
           <div className="peek-actions">
-            {blocked ? <button className="button yellow" onClick={replay}>Speak</button>
-              : mode === "speaking" ? <button className="button plain" onClick={quiet}>Stop speaking</button> : null}
-            <button className="button" onClick={() => { setPeek(false); setOpen(true); }}>Reply</button>
-            <button className="button plain" onClick={() => { setPeek(false); quiet(); }}>Not now</button>
+            {blocked ? <button className="button white" onClick={replay}>Speak</button>
+              : mode === "speaking" ? <button className="button ghost" onClick={quiet}>Stop speaking</button> : null}
+            <button className="button white" onClick={() => { setPeek(false); setOpen(true); }}>Reply</button>
+            <button className="button ghost" onClick={() => { setPeek(false); quiet(); }}>Not now</button>
           </div>
         </aside>
       )}
       <div className={`scrim${open ? " open" : ""}`} onClick={close} aria-hidden="true" />
       <aside className={`jask${open ? " open" : ""}`} ref={sheet} aria-label="JaskAi travel assistant" inert={!open}>
         <header ref={grip} className="grip">
-          <Wave mode={mode} />
           <div><strong>JaskAi</strong><span role="status" className="small">{problem ? "Offline" : !s?.connected ? "Site search only" : STATUS[mode]}</span></div>
-          {s?.voice && canSpeak() && <button className="icon" onClick={toggle} aria-pressed={!voiceOn}>{voiceOn ? "Mute" : "Unmute"}</button>}
-          <button className="icon" onClick={() => setSettings(!settings)} aria-expanded={settings}>Voice</button>
-          <button className="icon" onClick={close}>Close</button>
+          {s?.voice && canSpeak() && <button className="round" onClick={toggle} aria-pressed={!voiceOn} aria-label={voiceOn ? "Mute" : "Unmute"}><Icon name={voiceOn ? "sound" : "mute"} /></button>}
+          <button className="round" onClick={() => setSettings(!settings)} aria-expanded={settings} aria-label="Voice"><Icon name="tune" /></button>
         </header>
         {settings && s && <Settings s={s} lang={lang} prefs={prefs} save={save} test={() => void say(greeting(s, lang))} />}
-        <div className="talk" tabIndex={0} role="region" aria-label="Conversation">
-          <ul aria-live="polite">{lines.map((l) => <Bubble key={l.id} l={l} onGo={leave} fresh={l.id === lines.at(-1)?.id} />)}</ul>
-          {heard && <p className="heard">{heard}</p>}
-          {mode === "thinking" && <p className="dots" role="status"><span className="sr">JaskAi is thinking</span><i /><i /><i /></p>}
-          {(hint || problem) && <p className="notice small" role="alert">{problem || hint}</p>}
-          <div ref={end} />
-        </div>
-        {!problem && (
+        {chat ? (
+          <div className="talk" tabIndex={0} role="region" aria-label="Conversation">
+            <ul aria-live="polite">{lines.map((l) => <Bubble key={l.id} l={l} onGo={leave} fresh={l.id === newest?.id} />)}</ul>
+            {heard && <p className="heard">{heard}</p>}
+            {mode === "thinking" && <p className="dots" role="status"><span className="sr">JaskAi is thinking</span><i /><i /><i /></p>}
+            <div ref={end} />
+          </div>
+        ) : (
+          <div className="stage" tabIndex={0} role="region" aria-label="Conversation">
+            <Orb mode={mode} size={150} />
+            <div className="stage-text" aria-live="polite">
+              {heard ? <p className="said">{heard}</p> : asked && <p className="asked">{asked.content}</p>}
+              {mode === "thinking" ? <p className="said">Looking through the places here</p>
+                : !heard && newest?.role === "assistant" && <ul><Bubble key={newest.id} l={newest} onGo={leave} fresh /></ul>}
+            </div>
+          </div>
+        )}
+        {(hint || problem) && <p className="jask-hint" role="alert">{problem || hint}</p>}
+        {!problem && chat && (
           <form className="ask" onSubmit={(e) => { e.preventDefault(); talking.current = false; stopEar.current(); void send.current(text); }}>
-            {(mode === "speaking" || mode === "listening") ? <button type="button" className="button plain" onClick={quiet}>Stop</button>
-              : voiceOn && last && (hint.includes("Speak") || blocked) ? <button type="button" className="button yellow" onClick={replay}>Speak</button> : null}
             <input ref={box} aria-label="Message to JaskAi" value={text} maxLength={2000} placeholder="Ask about a trip" onChange={(e) => setText(e.target.value)} />
-            {text.trim() ? <button className="button" disabled={mode === "thinking"}>Send</button>
-              : canListen() && <button type="button" className="button" disabled={mode === "thinking" || mode === "listening"} onClick={ear}>Talk</button>}
+            <button className="button white" disabled={mode === "thinking" || !text.trim()}>Send</button>
           </form>
         )}
+        <div className="jask-dock">
+          <button className="round" onClick={close} aria-label="Close"><Icon name="close" /></button>
+          {!problem && (mode === "speaking" || mode === "listening" ? <button className={`mic ${mode}`} onClick={quiet} aria-label="Stop"><Icon name="stop" size={28} fill /></button>
+            : voiceOn && last && (hint.includes("Speak") || blocked) ? <button className="mic" onClick={replay} aria-label="Speak"><Icon name="sound" size={28} /></button>
+            : canListen() ? <button className="mic" onClick={ear} disabled={mode === "thinking"} aria-label="Talk"><Icon name="mic" size={28} /></button> : null)}
+          <button className="round" onClick={() => setChat(!chat)} aria-pressed={chat} aria-label={chat ? "Back to voice" : "Type instead"}><Icon name={chat ? "mic" : "keys"} /></button>
+        </div>
         <p className="jask-note">Messages go to JaskAi and the AI services behind it. Talking uses your browser&apos;s speech service. Don&apos;t share passport or card numbers.</p>
       </aside>
     </>

@@ -9,13 +9,13 @@ const TABS: [Permission, string][] = [["enquiries", "Enquiries"], ["packages", "
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const u = await staffOnly();
   return (
-    <div className="wrap section">
-      <h1 style={{ marginBottom: 12 }}>Admin</h1>
+    <div className="admin"><div className="admin-wrap">
+      <div className="admin-side"><h1>Control room</h1>
       <nav className="tabs" aria-label="Admin"><NavLink href="/admin" exact>Overview</NavLink>
         {TABS.filter(([p]) => can(u, p)).map(([p, label]) => <NavLink key={p} href={`/admin/${p}`}>{label}</NavLink>)}
         {u.role === "super_admin" && <NavLink href="/admin/team">Team</NavLink>}
-      </nav>
-      {children}
-    </div>
+      </nav></div>
+      <div className="admin-main">{children}</div>
+    </div></div>
   );
 }
