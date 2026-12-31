@@ -35,7 +35,7 @@ export function ApiForm({ action, method = "POST", submit, busy, children, goTo,
             return;
           }
           onDone?.(json.data);
-          if (goTo) { router.push(json.data.next ?? goTo); router.refresh(); } else setState({ data: json.data });
+          if (goTo) { router.push(json.data.next ?? goTo); router.refresh(); } else { setState({ data: json.data }); router.refresh(); }
         } catch {
           setState({ message: "We couldn't reach the server. Check your connection and try again; what you typed is still here." });
         }

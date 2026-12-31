@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // Pages seen in the last minute open at once. Every change on the site clears this.
+  experimental: { staleTimes: { dynamic: 60, static: 60 } },
   images: { formats: ["image/avif", "image/webp"], minimumCacheTTL: 2678400 },
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
   async headers() {

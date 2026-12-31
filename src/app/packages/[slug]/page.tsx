@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ViewTransition } from "react";
 import { EnquiryForm } from "@/components/enquiry-form";
+import { Photo } from "@/components/photo";
 import { currentUser } from "@/lib/auth";
 import { getPackage } from "@/lib/catalog";
+import { shot } from "@/lib/photos";
 import { inr } from "@/lib/format";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -21,7 +23,7 @@ export default async function Page({ params }: Props) {
   const user = await currentUser();
   return (
     <>
-      {p.photo && <Image className="banner" src={p.photo} alt={p.destination} width={2000} height={1333} sizes="100vw" preload />}
+      {p.photo && <ViewTransition name={`pack-${p.slug}`} share="photo-move" default="none"><div className="gallery"><Photo photo={shot(p.photo)} sizes="100vw" first /></div></ViewTransition>}
       <div className="wrap split" style={{ paddingTop: "var(--s6)" }}>
         <div style={{ display: "grid", gap: "var(--s6)" }}>
           <div className="stack">

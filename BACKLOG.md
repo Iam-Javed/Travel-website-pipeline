@@ -18,6 +18,7 @@ A line moves to Done only when it is tested. "Blocked" names what is missing, an
 | Owner and staff | One protected owner, administrators with separate permissions, activity log |
 | JaskAi | Greeting, voice and text, page awareness, facts from this site only, control centre, limits, history |
 | Mobile | Bottom navigation, sheets, no accessibility violations found by axe-core on the pages checked |
+| Motion | Home slideshow, swipeable galleries, photos and boards that grow into the next page, left and right page movement, JaskAi's easing throughout, off for people who prefer less motion |
 | Security | Same-site checks, rate limits, content security policy, encrypted authenticator secrets |
 
 ## Blocked

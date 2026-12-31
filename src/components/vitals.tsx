@@ -7,7 +7,7 @@ type Metric = Parameters<Parameters<typeof useReportWebVitals>[0]>[0];
 const report = (m: Metric) => {
   if (!WANTED.includes(m.name)) return;
   const device = matchMedia("(pointer: fine)").matches ? "computer" : innerWidth < 700 ? "phone" : "tablet";
-  void fetch("/api/v1/vitals", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ metric: m.name, value: m.value, page: pattern(location.pathname), device }) }).catch(() => {});
+  void fetch("/api/v1/vitals", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ metric: m.name, value: m.value, page: pattern(location.pathname), device }) }).then((r) => r.text()).catch(() => {});
 };
 /** Reports how fast pages are on real devices. No cookie, no identity. */
 export function Vitals() { useReportWebVitals(report); return null; }

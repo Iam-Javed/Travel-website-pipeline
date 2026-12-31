@@ -1,14 +1,14 @@
 import Form from "next/form";
-import Image from "next/image";
-import Link from "next/link";
+import { FastLink as Link } from "@/components/fast-link";
 import { connection } from "next/server";
-import { Board } from "@/components/board";
+import { HeroSlides } from "@/components/hero-slides";
 import { PackCard } from "@/components/pack-card";
 import { Pending } from "@/components/pending";
 import { RecentSearches } from "@/components/small-actions";
 import { PlaceInput } from "@/components/place-input";
 import { getDestination, listPackages, searchDestinations } from "@/lib/catalog";
 import { inr } from "@/lib/format";
+import { shot } from "@/lib/photos";
 import { MONTHS } from "@/lib/schemas";
 
 export default async function Home() {
@@ -16,19 +16,15 @@ export default async function Home() {
   const month = Number(new Intl.DateTimeFormat("en", { month: "numeric", timeZone: "Asia/Kolkata" }).format(new Date()));
   // People plan ahead, so show next month.
   const next = (month % 12) + 1;
-  const [hero, good, packs] = await Promise.all([
-    getDestination("shimla"),
+  const [heroes, good, packs] = await Promise.all([
+    Promise.all(["shimla", "agra", "london", "sydney"].map((x) => getDestination(x))),
     searchDestinations({ month: next, sort: "price", page: 1 }),
     listPackages(),
   ]);
+  const slides = heroes.flatMap((d) => d?.photo ? [{ photo: shot(d.photo), place: { slug: d.slug, name: d.name, place: d.place, hindi: d.hindi, local_name: d.local_name, local_lang: d.local_lang, elevation_m: d.elevation_m } }] : []);
   return (
     <>
-      {hero && (
-        <section className="hero" aria-label={`${hero.name}, ${hero.place}`}>
-          <Image className="hero-photo" src="/photos/shimla.jpg" alt="Shimla after snowfall, houses climbing a white forested ridge under a blue sky" width={2000} height={1333} sizes="100vw" preload />
-          <div className="post"><Board place={hero} /><div className="legs" aria-hidden="true"><i /><i /></div></div>
-        </section>
-      )}
+      {slides.length > 0 && <HeroSlides slides={slides} />}
       <section className="planner dark">
         <div className="wrap">
           <h1>Where can you go with the days and money you have?</h1>

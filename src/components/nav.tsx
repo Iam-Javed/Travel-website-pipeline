@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 export function NavLink({ href, exact, children }: { href: string; exact?: boolean; children: ReactNode }) {
   const path = usePathname();
   const here = path === href || (!exact && path.startsWith(href + "/"));
-  return <Link href={href} aria-current={here ? "page" : undefined}>{children}</Link>;
+  return <Link href={href} prefetch aria-current={here ? "page" : undefined}>{children}</Link>;
 }
 
 export function SignOut() {

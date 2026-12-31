@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { FastLink as Link } from "@/components/fast-link";
 import { redirect } from "next/navigation";
 import { ApiForm, Field } from "@/components/api-form";
 import { currentUser } from "@/lib/auth";

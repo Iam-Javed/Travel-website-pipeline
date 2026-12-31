@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Board } from "@/components/board";
 import { Budget } from "@/components/budget";
 import { EnquiryForm } from "@/components/enquiry-form";
 import { ActionButton } from "@/components/small-actions";
+import { Gallery } from "@/components/gallery";
 import { SaveButton } from "@/components/save-button";
 import { currentUser } from "@/lib/auth";
 import { getDestination, listPackages } from "@/lib/catalog";
 import { query } from "@/lib/db";
 import { inr } from "@/lib/format";
+import { gallery } from "@/lib/photos";
 import { MONTHS } from "@/lib/schemas";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -27,7 +28,7 @@ export default async function Page({ params }: Props) {
   const saved = !!user && (await query("SELECT 1 FROM saved_destinations WHERE user_id = $1 AND destination_slug = $2", [user.id, slug])).length > 0;
   return (
     <>
-      {d.photo && <Image className="banner" src={d.photo} alt={`${d.name}, ${d.place}`} width={2000} height={1333} sizes="100vw" preload />}
+      {d.photo && <Gallery slug={slug} photos={gallery(slug, d.photo)} />}
       <div className={`wrap ${d.photo ? "" : "section"}`}>
         <div className={`title-row ${d.photo ? "over" : ""}`}>
           <Board place={d} as="h1" />

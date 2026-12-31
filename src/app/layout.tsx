@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import { BottomNav } from "@/components/bottom-nav";
 import { Jaskai, JaskaiButton } from "@/components/jaskai";
 import { NavLink, SignOut } from "@/components/nav";
+import { PageMotion } from "@/components/page-motion";
 import { Vitals } from "@/components/vitals";
 import { currentUser, isStaff } from "@/lib/auth";
 
@@ -40,7 +41,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
             </nav>
           </div>
         </header>
-        <main id="main">{children}</main>
+        <main id="main"><PageMotion>{children}</PageMotion></main>
         <footer className="site-foot dark">
           <div className="wrap">
             <p>Daily costs on this site are planning estimates, not supplier prices. Nothing is booked or charged here: you send an enquiry and get a written quote.</p>

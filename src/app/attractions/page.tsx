@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Form from "next/form";
-import Link from "next/link";
+import { FastLink as Link } from "@/components/fast-link";
 import { searchSights, type Sight } from "@/lib/catalog";
 import { cap, plural } from "@/lib/format";
 import { sightSearch, THEMES } from "@/lib/schemas";

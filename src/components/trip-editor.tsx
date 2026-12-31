@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { inr, plural } from "@/lib/format";
+import { Rolling } from "./rolling";
 import type { TripDay } from "@/lib/schemas";
 import type { Trip } from "@/lib/trips";
 
@@ -45,7 +46,7 @@ export function TripEditor({ trip, low, high, place, jaskai }: Props) {
     const r = await send(`/api/v1/trips/${t.id}`, "PUT", { title: t.title, startDate: t.start_date || null, travellers: t.travellers, budget: t.budget_inr, days: clean, notes: t.notes, version: t.version });
     setBusy("");
     if (r.error) return setNote({ bad: true, text: r.error });
-    setT((o) => ({ ...o, days: clean, version: r.data.version })); setDirty(false); setNote({ text: "Saved." });
+    setT((o) => ({ ...o, days: clean, version: r.data.version })); setDirty(false); setNote({ text: "Saved." }); router.refresh();
   };
   const remove = async () => {
     if (!confirm("Delete this trip? This can't be undone.")) return;
@@ -72,7 +73,7 @@ export function TripEditor({ trip, low, high, place, jaskai }: Props) {
 
       <section className="panel stack" aria-live="polite">
         <h2>What it might cost</h2>
-        <p className="sum">{from === to ? inr(from) : `${inr(from)} to ${inr(to)}`}</p>
+        <p className="sum"><Rolling value={from} />{from !== to && <> to <Rolling value={to} /></>}</p>
         <p className="small muted">{place ? `Our estimate for staying, eating and getting around ${place}: ${plural(t.days.length, "day")}, ${t.travellers === 1 ? "1 person" : `${t.travellers} people`}` : "Only the costs you added"}{place && own ? `, plus ${inr(own)} you added` : ""}. The journey there isn&apos;t included, and this isn&apos;t a quote.</p>
         {t.budget_inr && <p><strong>{t.budget_inr >= to ? `Within your ${inr(t.budget_inr)}, with about ${inr(t.budget_inr - to)} to spare.` : t.budget_inr >= from ? `Your ${inr(t.budget_inr)} covers the lower estimate only.` : `About ${inr(from - t.budget_inr)} over your ${inr(t.budget_inr)}.`}</strong></p>}
       </section>

@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { FastLink as Link } from "@/components/fast-link";
 import { usePathname } from "next/navigation";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { inr } from "@/lib/format";
@@ -17,11 +17,11 @@ const HELLO: Partial<Record<Lang, string>> = {
 };
 const greeting = (s: JaskaiSession, lang: Lang) => HELLO[lang] ?? s.welcome.replace(/^(Welcome|Hello|Hi|Namaste)\b/i, (w) => `${w}, ${s.name}`);
 
-const Bubble = memo(function Bubble({ l, onGo }: { l: Line; onGo: () => void }) {
+const Bubble = memo(function Bubble({ l, onGo, fresh }: { l: Line; onGo: () => void; fresh: boolean }) {
   return (
     <li className={`say ${l.role}${l.trouble ? " trouble" : ""}`}>
       <span className="sr">{l.role === "user" ? "You said:" : "JaskAi:"}</span>
-      <p>{l.content}</p>
+      {l.role === "assistant" && fresh ? <p><span className="sr">{l.content}</span><span aria-hidden="true">{l.content.split(/(?<=\s)/).map((w, i) => <span className="word" key={i} style={{ animationDelay: `${Math.min(i * 28, 1400)}ms` }}>{w}</span>)}</span></p> : <p>{l.content}</p>}
       {l.cards?.map((c) => (
         <Link key={c.slug} href={`/destinations/${c.slug}`} className="say-card" onClick={onGo}>
           <strong>{c.name}</strong><span>{c.days} days from about {inr(c.from)} a person</span>
@@ -105,6 +105,7 @@ export default function JaskaiPanel({ greet, openAt }: { greet: boolean; openAt:
   const leave = useCallback(() => { if (matchMedia("(max-width: 900px)").matches) setOpen(false); }, []);
 
   const ear = useCallback(() => {
+    navigator.vibrate?.(8);
     stopSpeaking(); stopEar.current(); setHint(""); setHeard(""); setMode("listening"); talking.current = true;
     stopEar.current = listen(now.current.lang, {
       words: setHeard,
@@ -170,7 +171,7 @@ export default function JaskaiPanel({ greet, openAt }: { greet: boolean; openAt:
         </header>
         {settings && s && <Settings s={s} lang={lang} prefs={prefs} save={save} test={() => void say(greeting(s, lang))} />}
         <div className="talk" tabIndex={0} role="region" aria-label="Conversation">
-          <ul aria-live="polite">{lines.map((l) => <Bubble key={l.id} l={l} onGo={leave} />)}</ul>
+          <ul aria-live="polite">{lines.map((l) => <Bubble key={l.id} l={l} onGo={leave} fresh={l.id === lines.at(-1)?.id} />)}</ul>
           {heard && <p className="heard">{heard}</p>}
           {mode === "thinking" && <p className="dots" role="status"><span className="sr">JaskAi is thinking</span><i /><i /><i /></p>}
           {(hint || problem) && <p className="notice small" role="alert">{problem || hint}</p>}

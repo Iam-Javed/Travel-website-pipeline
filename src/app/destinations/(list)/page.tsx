@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { FastLink as Link } from "@/components/fast-link";
+import { ViewTransition } from "react";
 import { Board } from "@/components/board";
 import { FilterSheet } from "@/components/filters";
 import { Pending } from "@/components/pending";
@@ -40,11 +41,13 @@ export default async function Page({ searchParams }: { searchParams: Query }) {
               {r.items.map((d) => {
                 const days = s.days ?? d.ideal_days;
                 return (
-                  <article className="place" key={d.slug}>
+                  <ViewTransition key={d.slug} enter="card-in" exit="card-out" default="card-move">
+                  <article className="place">
                     <h2><Link href={`/destinations/${d.slug}`} aria-label={`${d.name}, ${d.place}`}><Board place={d} /><Pending /></Link></h2>
                     <p>{d.summary}</p>
                     <p className="facts">{d.place === d.name ? "" : `${d.place}. `}{plural(days, "day")} from about {inr(d.budget_low * days)} a person</p>
                   </article>
+                  </ViewTransition>
                 );
               })}
             </div>
