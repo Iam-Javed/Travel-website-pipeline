@@ -6,11 +6,13 @@ const Errors = createContext<Record<string, string>>({});
 type Props = {
   action: string; method?: "POST" | "PUT"; submit: string; busy: string; children: ReactNode;
   /** Where to go after success. Without it, `done` is shown in place of the form. */
-  goTo?: string; done?: (data: { ref?: string }) => ReactNode;
+  goTo?: string; saved?: string; done?: (data: { ref?: string }) => ReactNode;
+  /** Runs inside the tap itself, before anything is sent. */
+  onStart?: () => void; onDone?: (data: object) => void;
 };
 
 /** Sends its fields to our API as JSON and puts each problem next to the field it belongs to. */
-export function ApiForm({ action, method = "POST", submit, busy, children, goTo, done }: Props) {
+export function ApiForm({ action, method = "POST", submit, busy, children, goTo, saved, done, onStart, onDone }: Props) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const [state, setState] = useState<{ sending?: boolean; message?: string; fields?: Record<string, string>; data?: object }>({});
@@ -20,6 +22,7 @@ export function ApiForm({ action, method = "POST", submit, busy, children, goTo,
       <form ref={form} className="form" method="post" noValidate onSubmit={async (e) => {
         e.preventDefault();
         const values = Object.fromEntries(new FormData(e.currentTarget));
+        onStart?.();
         setState({ sending: true });
         try {
           const res = await fetch(action, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(values) });
@@ -31,12 +34,14 @@ export function ApiForm({ action, method = "POST", submit, busy, children, goTo,
             if (el instanceof HTMLElement) el.focus();
             return;
           }
-          if (goTo) { router.push(goTo); router.refresh(); } else setState({ data: json.data });
+          onDone?.(json.data);
+          if (goTo) { router.push(json.data.next ?? goTo); router.refresh(); } else setState({ data: json.data });
         } catch {
           setState({ message: "We couldn't reach the server. Check your connection and try again; what you typed is still here." });
         }
       }}>
         {children}
+        {state.data && saved && <p className="notice good" role="status">{saved}</p>}
         {state.message && <p className="notice bad" role="alert">{state.message}</p>}
         <div><button className="button" disabled={state.sending}>{state.sending ? busy : submit}</button></div>
       </form>

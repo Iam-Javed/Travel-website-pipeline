@@ -53,3 +53,78 @@ export const searchInput = z.object({
   page: z.coerce.number().int().min(1).max(500).default(1).catch(1),
 });
 export type Search = z.infer<typeof searchInput>;
+
+const PERMS = ["enquiries", "packages", "destinations", "customers", "jaskai", "activity", "health"] as const;
+/** Checkboxes arrive as perm-<name>: "on"; no box ticked means no rights. */
+export const passwordInput = z.object({ password: z.string().min(1, "Enter your password.").max(200) });
+const code = z.string({ error: "Enter the code." }).trim().min(6, "Enter the 6 digits from your app.").max(40);
+export const codeInput = z.object({ code });
+export const ownerInput = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "This link is incomplete.") });
+export const teamInput = z.looseObject({ email, code }).transform((v) => ({
+  email: v.email, code: v.code, permissions: PERMS.filter((p) => v[`perm-${p}`] === "on"),
+}));
+export const destinationInput = z.object({
+  summary: text("a summary", 400),
+  bestMonths: z.string().transform((s) => [...new Set(s.split(/[\s,]+/).filter(Boolean).map(Number))])
+    .pipe(z.array(z.number().int().min(1).max(12), { error: "Use month numbers, like 10, 11, 12." }).min(1, "Give at least one month.")),
+  budgetLow: z.coerce.number().int().min(1, "Enter a daily cost.").max(1_000_000),
+  budgetHigh: z.coerce.number().int().min(1, "Enter a daily cost.").max(1_000_000),
+  gettingThere: text("how to get there", 600),
+  gettingAround: text("how to get around", 600),
+  note: z.string().trim().max(600).default(""),
+}).refine((d) => d.budgetHigh >= d.budgetLow, { path: ["budgetHigh"], message: "This can't be below the lower cost." });
+export const vitalsInput = z.object({
+  metric: z.enum(["LCP", "INP", "CLS", "FCP", "TTFB"]),
+  value: z.number().min(0).max(600_000),
+  page: z.string().regex(/^\/[a-z/[\]-]{0,60}$/),
+  device: z.enum(["phone", "tablet", "computer"]),
+});
+
+export const LANGUAGES = { "en-IN": "English", "hi-IN": "हिन्दी", "ta-IN": "தமிழ்", "te-IN": "తెలుగు" } as const;
+export type Lang = keyof typeof LANGUAGES;
+const lang = z.enum(Object.keys(LANGUAGES) as [Lang, ...Lang[]]);
+export const voiceInput = z.object({
+  on: z.boolean().optional(), lang: lang.optional(),
+  rate: z.number().min(0.7).max(1.4).optional(), volume: z.number().min(0).max(1).optional(), voice: z.string().max(120).optional(),
+});
+export type VoicePrefs = z.infer<typeof voiceInput>;
+export const chatInput = z.object({
+  messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().trim().min(1).max(2000) })).min(1).max(20)
+    .refine((m) => m.at(-1)?.role === "user", "The last message must be a question."),
+  page: z.string().max(120).regex(/^\/[^?#]*$/).catch("/"),
+  lang: lang.default("en-IN"),
+});
+export const TOOLS = { search: "Search destinations", packages: "Read packages on sale", saved: "Read the customer's saved places", enquiries: "Read the customer's own enquiries" } as const;
+export type Tool = keyof typeof TOOLS;
+const tick = z.preprocess((v) => v === "on" || v === true, z.boolean());
+export const jaskaiConfig = z.object({
+  enabled: z.boolean(), voice: z.boolean(), autoGreet: z.boolean(),
+  welcome: z.string(), rate: z.number(), languages: z.array(lang), model: z.enum(["jask-swift-4", "jask-prime-4"]),
+  tools: z.array(z.enum(Object.keys(TOOLS) as [Tool, ...Tool[]])), retentionDays: z.number(), dailyLimit: z.number(),
+});
+export type JaskaiConfig = z.infer<typeof jaskaiConfig>;
+export const JASKAI_DEFAULTS: JaskaiConfig = {
+  enabled: true, voice: true, autoGreet: true,
+  welcome: "Welcome! I'm JaskAi, your personal travel assistant. Where would you like to explore today? I can help you discover destinations, plan your days and work out a budget.",
+  rate: 1, languages: ["en-IN", "hi-IN", "ta-IN", "te-IN"], model: "jask-swift-4",
+  tools: ["search", "packages", "saved", "enquiries"], retentionDays: 0, dailyLimit: 40,
+};
+export const jaskaiInput = z.looseObject({
+  enabled: tick, voice: tick, autoGreet: tick,
+  welcome: text("a welcome message", 400),
+  rate: z.coerce.number().min(0.7).max(1.4),
+  model: z.enum(["jask-swift-4", "jask-prime-4"]),
+  retentionDays: z.coerce.number().int().min(0).max(90),
+  dailyLimit: z.coerce.number().int().min(1).max(500),
+}).transform((v): JaskaiConfig => ({
+  enabled: v.enabled, voice: v.voice, autoGreet: v.autoGreet, welcome: v.welcome, rate: v.rate, model: v.model,
+  retentionDays: v.retentionDays, dailyLimit: v.dailyLimit,
+  languages: (Object.keys(LANGUAGES) as Lang[]).filter((l) => l === "en-IN" || v[`lang-${l}`] === "on"),
+  tools: (Object.keys(TOOLS) as Tool[]).filter((t) => v[`tool-${t}`] === "on"),
+}));
+
+export type Card = { slug: string; name: string; place: string; from: number; days: number };
+export type JaskaiSession = {
+  name: string; welcome: string; connected: boolean; prefs: VoicePrefs;
+  voice: boolean; autoGreet: boolean; rate: number; languages: Lang[];
+};

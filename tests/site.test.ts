@@ -3,17 +3,28 @@
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync } from "node:fs";
+import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { codeAt, nowStep } from "../src/lib/mfa.ts";
+import { find, understand } from "../src/lib/understand.ts";
+import places from "../content/destinations.json" with { type: "json" };
 
 const PORT = 3177, BASE = `http://localhost:${PORT}`;
 const dir = path.join(mkdtempSync(path.join(tmpdir(), "lt-")), "pg");
-const env = { ...process.env, DATABASE_URL: "", ALLOW_EMBEDDED_DB: "1", EMBEDDED_DB_DIR: dir, APP_ORIGIN: BASE };
+const env = { ...process.env, DATABASE_URL: "", ALLOW_EMBEDDED_DB: "1", EMBEDDED_DB_DIR: dir, APP_ORIGIN: BASE,
+  APP_SECRET: "test-only-secret-test-only-secret-00", OWNER_EMAIL: "boss@example.com", JASKAI_URL: "http://localhost:3178", JASKAI_TOKEN: "jsk_test" };
 let server: ChildProcess;
 
+// Stands in for JaskAi: records what it was sent and answers as told.
+type Sent = { auth?: string; body: { model: string; messages: { role: string; content: string }[] } };
+const sent: Sent[] = [];
+let reply: { status: number; text: string } = { status: 200, text: "Try Hampi for three quiet days." };
+let jask: Server;
+
 async function start() {
-  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env, stdio: "ignore" });
+  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env, stdio: ["ignore", "ignore", process.env.SHOW_SERVER ? "inherit" : "ignore"] });
   for (let i = 0; i < 120; i++) {
     if (await fetch(`${BASE}/api/health`).then((r) => r.ok, () => false)) return;
     await new Promise((r) => setTimeout(r, 250));
@@ -21,8 +32,17 @@ async function start() {
   throw new Error("the site did not start");
 }
 const stop = () => new Promise<void>((ok) => { server.once("exit", () => ok()); server.kill("SIGTERM"); });
-before(start);
-after(stop);
+before(async () => {
+  jask = createServer((q, r) => {
+    let b = "";
+    q.on("data", (c) => (b += c)).on("end", () => {
+      sent.push({ auth: q.headers.authorization, body: JSON.parse(b) });
+      r.writeHead(reply.status, { "Content-Type": "application/json" }).end(JSON.stringify({ choices: [{ message: { content: reply.text } }] }));
+    });
+  }).listen(3178);
+  await start();
+});
+after(async () => { jask.close(); await stop(); });
 
 type Opts = { cookie?: string; origin?: string | null };
 async function call(method: string, url: string, body?: unknown, { cookie, origin = BASE }: Opts = {}) {
@@ -122,30 +142,177 @@ test("password guessing is slowed down", async () => {
   assert.deepEqual(codes, [...Array(8).fill(401), 429, 429]);
 });
 
-test("admin: customers are refused; an admin's drafts stay hidden until published; changes are logged", async () => {
-  const cookie = (await call("POST", "/api/v1/auth/register", { name: "Boss", email: "boss@example.com", password: "long enough pw" })).cookie!;
-  const pack = { title: "Goa long weekend", slug: "goa-long-weekend", destinationSlug: "goa", category: "weekend", days: "3", nights: "2", priceInr: "18000", summary: "Three days by the sea.", inclusions: "Hotel\n\nBreakfast", exclusions: "", itinerary: "Arrive\nBeach\nLeave", status: "draft" };
-  assert.equal((await call("PUT", "/api/v1/admin/packages/new", pack, { cookie })).status, 403);
 
-  // The embedded database allows one process at a time, so pause the site for the command.
+const register = async (name: string) =>
+  (await call("POST", "/api/v1/auth/register", { name, email: `${name.toLowerCase()}@example.com`, password: "long enough pw" })).cookie!;
+/** Runs a server command. The embedded database allows one process at a time, so the site pauses for it. */
+async function owner(cmd: string) {
   await stop();
-  await new Promise<void>((ok, bad) => spawn(process.execPath, ["--import", "tsx", "scripts/grant-admin.ts", "boss@example.com"], { env, stdio: "inherit" }).once("exit", (c) => (c === 0 ? ok() : bad(new Error("grant failed")))));
+  const out = await new Promise<string>((ok) => {
+    let t = "";
+    const p = spawn(process.execPath, ["--import", "tsx", "scripts/owner.ts", cmd], { env });
+    p.stdout.on("data", (c) => (t += c)); p.stderr.on("data", (c) => (t += c)); p.once("close", () => ok(t));
+  });
   await start();
+  return out;
+}
+const page = async (url: string, cookie: string) => { const r = await fetch(BASE + url, { headers: { Cookie: cookie }, redirect: "manual" }); return { status: r.status, to: r.headers.get("location"), html: await r.text() }; };
+/** Codes work once, so each use takes the next allowed time step. */
+const lastStep = new Map<string, number>();
+async function freshCode(secret: string) {
+  let step = Math.max(nowStep() - 1, (lastStep.get(secret) ?? 0) + 1);
+  while (step > nowStep() + 1) await new Promise((r) => setTimeout(r, 1000));
+  lastStep.set(secret, step);
+  return codeAt(secret, step);
+}
+async function secondStep(cookie: string) {
+  assert.equal((await call("POST", "/api/v1/security/setup", { password: "wrong" }, { cookie })).status, 401);
+  const { secret } = (await call("POST", "/api/v1/security/setup", { password: "long enough pw" }, { cookie })).json.data;
+  assert.equal((await call("POST", "/api/v1/security/verify", { code: "000000" }, { cookie })).status, 401);
+  const on = await call("POST", "/api/v1/security/verify", { code: await freshCode(secret) }, { cookie });
+  assert.equal(on.status, 200);
+  assert.equal(on.json.data.codes.length, 8);
+  return { secret, cookie: on.cookie!, codes: on.json.data.codes as string[] };
+}
 
-  const made = await call("PUT", "/api/v1/admin/packages/new", pack, { cookie });
-  assert.equal(made.status, 200);
-  assert.equal((await fetch(`${BASE}/packages/goa-long-weekend`)).status, 404);
-  assert.ok(!JSON.stringify((await call("GET", "/api/v1/packages")).json).includes("goa-long-weekend"));
-  assert.equal((await call("PUT", "/api/v1/admin/packages/new", pack, { cookie })).status, 409);
-  assert.equal((await call("PUT", `/api/v1/admin/packages/${made.json.data.id}`, { ...pack, status: "published" }, { cookie })).status, 200);
-  const html = await (await fetch(`${BASE}/packages/goa-long-weekend`)).text();
-  assert.ok(html.includes("Breakfast") && html.includes("18,000"));
+test("authenticator codes follow the published standard", () => {
+  // RFC 6238 appendix B, SHA-1, secret "12345678901234567890", last six digits.
+  const s = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+  for (const [t, code] of [[59, "287082"], [1111111109, "081804"], [1234567890, "005924"], [2000000000, "279037"]] as const)
+    assert.equal(codeAt(s, Math.floor(t / 30)), code);
+});
 
-  const list = await (await fetch(`${BASE}/admin`, { headers: { Cookie: cookie } })).text();
-  const id = list.match(/"id":"([0-9a-f-]{36})"/)?.[1] ?? list.match(/\\"id\\":\\"([0-9a-f-]{36})\\"/)?.[1];
-  assert.ok(id, "an enquiry id on the admin page");
-  assert.equal((await call("PATCH", `/api/v1/admin/enquiries/${id}`, { status: "quoted" }, { cookie })).status, 200);
-  assert.equal((await call("PATCH", `/api/v1/admin/enquiries/${id}`, { status: "paid" }, { cookie })).status, 422);
-  const log = await (await fetch(`${BASE}/admin/activity`, { headers: { Cookie: cookie } })).text();
-  for (const s of ["admin.grant", "package.create", "package.update", "enquiry.status"]) assert.ok(log.includes(s), s);
+test("the owner: needs the mailed link, that exact account and two-step sign-in, and is made once", async (t) => {
+  const boss = await register("Boss"), rival = await register("Rival"), helper = await register("Helper");
+  const claim = (token: string, cookie?: string) => call("POST", "/api/v1/owner", { token }, { cookie });
+  const link = await owner("invite");
+  const token = link.match(/owner#([\w-]{43})/)![1];
+  let b: Awaited<ReturnType<typeof secondStep>>;
+  const pack = { title: "Goa long weekend", slug: "goa-long-weekend", destinationSlug: "goa", category: "weekend", days: "3", nights: "2", priceInr: "18000", summary: "Three days by the sea.", inclusions: "Hotel\n\nBreakfast", exclusions: "", itinerary: "Arrive\nBeach\nLeave", status: "draft" };
+
+  await t.test("claims that must fail", async () => {
+    assert.equal((await claim(token)).status, 401, "not signed in");
+    assert.equal((await claim(token, boss)).status, 403, "no two-step sign-in");
+    const r = await secondStep(rival);
+    assert.equal((await claim(token, r.cookie)).status, 403, "right link, wrong account");
+    b = await secondStep(boss);
+    assert.equal((await claim("A".repeat(43), b.cookie)).status, 403, "right account, wrong link");
+    assert.equal((await page("/admin", b.cookie)).status, 404, "still a customer");
+    // Sending a role along with a sign-up changes nothing.
+    const sneaky = await call("POST", "/api/v1/auth/register", { name: "S", email: "sneaky@example.com", password: "long enough pw", role: "super_admin", permissions: ["enquiries"] });
+    assert.equal((await page("/admin", sneaky.cookie!)).status, 404);
+  });
+
+  await t.test("the real claim works once", async () => {
+    assert.equal((await claim(token, b.cookie)).status, 200);
+    assert.equal((await claim(token, b.cookie)).status, 403);
+    assert.match(await owner("invite"), /already an owner/);
+    for (const p of ["", "/enquiries", "/packages", "/packages/new", "/destinations", "/destinations/goa", "/customers", "/team", "/jaskai", "/health", "/activity"])
+      assert.equal((await page("/admin" + p, b.cookie)).status, 200, p);
+  });
+
+  await t.test("a password alone is not enough", async () => {
+    const half = await call("POST", "/api/v1/auth/login", { email: "boss@example.com", password: "long enough pw" });
+    assert.equal(half.json.data.next, "/security");
+    assert.equal((await page("/admin", half.cookie!)).to, "/security");
+    assert.equal((await page("/account", half.cookie!)).to, "/security");
+    assert.equal((await call("PUT", "/api/v1/admin/packages/new", pack, { cookie: half.cookie })).status, 403);
+    assert.equal((await call("GET", "/api/v1/jaskai", undefined, { cookie: half.cookie })).status, 403);
+    // A recovery code works, and only once.
+    assert.equal((await call("POST", "/api/v1/security/verify", { code: b.codes[0] }, { cookie: half.cookie })).status, 200);
+    const again = await call("POST", "/api/v1/auth/login", { email: "boss@example.com", password: "long enough pw" });
+    assert.equal((await call("POST", "/api/v1/security/verify", { code: b.codes[0] }, { cookie: again.cookie })).status, 401);
+  });
+
+  await t.test("administrators get only what the owner gives, confirmed by a code", async () => {
+    const give = { email: "helper@example.com", "perm-packages": "on" };
+    assert.equal((await call("PUT", "/api/v1/admin/team", { ...give, code: "000000" }, { cookie: b.cookie })).status, 401);
+    const code = await freshCode(b.secret);
+    assert.equal((await call("PUT", "/api/v1/admin/team", { ...give, code }, { cookie: b.cookie })).status, 200);
+    assert.equal((await call("PUT", "/api/v1/admin/team", { ...give, code }, { cookie: b.cookie })).status, 401, "a code can't be used twice");
+    assert.equal((await page("/account", helper)).to, "/login", "the old session ended");
+
+    const h = (await call("POST", "/api/v1/auth/login", { email: "helper@example.com", password: "long enough pw" })).cookie!;
+    assert.equal((await page("/admin", h)).to, "/security");
+    const { cookie } = await secondStep(h);
+    assert.equal((await page("/admin/packages", cookie)).status, 200);
+    for (const p of ["enquiries", "destinations", "customers", "team", "jaskai", "health", "activity"]) assert.equal((await page(`/admin/${p}`, cookie)).status, 404, p);
+    assert.equal((await call("PUT", "/api/v1/admin/team", { email: "boss@example.com", code: "000000" }, { cookie })).status, 403);
+    assert.equal((await call("PUT", "/api/v1/admin/jaskai", {}, { cookie })).status, 403);
+
+    const made = await call("PUT", "/api/v1/admin/packages/new", pack, { cookie });
+    assert.equal(made.status, 200);
+    assert.equal((await fetch(`${BASE}/packages/goa-long-weekend`)).status, 404);
+    assert.equal((await call("PUT", `/api/v1/admin/packages/${made.json.data.id}`, { ...pack, status: "published" }, { cookie })).status, 200);
+    const html = await (await fetch(`${BASE}/packages/goa-long-weekend`)).text();
+    assert.ok(html.includes("Breakfast") && html.includes("18,000"), "published at once, no stale copy");
+  });
+
+  await t.test("edits show at once and are recorded", async () => {
+    const edit = { summary: "Edited summary.", bestMonths: "11, 12", budgetLow: "3000", budgetHigh: "8000", gettingThere: "Fly.", gettingAround: "Scooter.", note: "" };
+    assert.equal((await call("PUT", "/api/v1/admin/destinations/goa", { ...edit, budgetHigh: "1" }, { cookie: b.cookie })).status, 422);
+    assert.equal((await call("PUT", "/api/v1/admin/destinations/goa", edit, { cookie: b.cookie })).status, 200);
+    assert.ok((await (await fetch(`${BASE}/destinations/goa`)).text()).includes("Edited summary."));
+    const log = (await page("/admin/activity", b.cookie)).html;
+    for (const a of ["owner.claimed", "security.second-step-on", "team.set", "package.create", "destination.update"]) assert.ok(log.includes(a), a);
+  });
+
+  await t.test("recovery ends every session and keeps the owner", async () => {
+    assert.match(await owner("reset-second-step"), /Second step removed/);
+    assert.equal((await page("/account", b.cookie)).to, "/login");
+    const l = await call("POST", "/api/v1/auth/login", { email: "boss@example.com", password: "long enough pw" });
+    assert.equal((await page("/admin", l.cookie!)).to, "/security");
+    b = await secondStep(l.cookie!);
+    assert.ok((await page("/admin", b.cookie)).html.includes("You own this platform"));
+  });
+
+  await t.test("JaskAi: settings, facts, safeguards and failure", async () => {
+    const me = await register("Meena");
+    const ask = (content: string, cookie = me) => call("POST", "/api/v1/jaskai", { messages: [{ role: "user", content }], page: "/destinations/hampi" }, { cookie });
+    assert.equal((await call("GET", "/api/v1/jaskai")).status, 401);
+    assert.equal((await call("GET", "/api/v1/jaskai", undefined, { cookie: me })).json.data.name, "Meena");
+
+    await call("POST", "/api/v1/enquiries", { ...enquiry, destination: "ooty" }, { cookie: me });
+    const a = await ask("Three days somewhere quiet?");
+    assert.equal(a.json.data.text, "Try Hampi for three quiet days.");
+    assert.deepEqual(a.json.data.cards.map((c: { slug: string }) => c.slug), ["hampi"]);
+    const system = sent.at(-1)!.body.messages[0].content;
+    assert.equal(sent.at(-1)!.auth, "Bearer jsk_test");
+    assert.ok(system.includes("Vittala Temple"), "knows the open page");
+    assert.match(system, /ENQUIRIES: LT-\w+ Ooty, status new/);
+    assert.ok(!system.includes("example.com") && !system.includes("Asha"), "no contact details, nobody else's data");
+
+    reply = { status: 200, text: "Great news, I have booked your hotel in Goa." };
+    assert.match((await ask("Book it")).json.data.text, /can't book/);
+    reply = { status: 503, text: "" };
+    const down = await ask("4 days in the mountains in May under ₹20,000");
+    assert.equal(down.json.data.outcome, "failed");
+    assert.ok(down.json.data.cards.length > 0, "site search still helps");
+    reply = { status: 200, text: "Fine." };
+
+    const base = { enabled: "on", voice: "on", welcome: "Hello there", rate: "1", model: "jask-prime-4", dailyLimit: "5", retentionDays: "0", "tool-search": "on" };
+    assert.equal((await call("PUT", "/api/v1/admin/jaskai", base, { cookie: me })).status, 403);
+    assert.equal((await call("PUT", "/api/v1/admin/jaskai", base, { cookie: b.cookie })).status, 200);
+    const s = (await call("GET", "/api/v1/jaskai", undefined, { cookie: me })).json.data;
+    assert.deepEqual([s.welcome, s.autoGreet, s.languages], ["Hello there", false, ["en-IN"]]);
+    await ask("And Ooty?");
+    assert.equal(sent.at(-1)!.body.model, "jask-prime-4");
+    assert.ok(!sent.at(-1)!.body.messages[0].content.includes("ENQUIRIES"), "a tool that is off reads nothing");
+    await ask("one more");
+    assert.equal((await ask("over the limit")).status, 429);
+    assert.ok(!(await page("/admin/jaskai", b.cookie)).html.includes("over the limit"), "words are not kept by default");
+
+    await call("PUT", "/api/v1/admin/jaskai", { ...base, enabled: undefined }, { cookie: b.cookie });
+    assert.equal((await call("GET", "/api/v1/jaskai", undefined, { cookie: me })).json.data.off, true);
+  });
+});
+test("plain requests are understood", () => {
+  const w = understand("I want to go from Chennai to Kashmir for seven days with 4 people. My budget is ₹80,000 in May");
+  assert.deepEqual([w.days, w.people, w.budget, w.month], [7, 4, 20000, 5]);
+  assert.deepEqual([understand("a weekend by the beach under 15k").days, understand("a weekend by the beach under 15k").budget], [2, 15000]);
+  assert.equal(understand("budget 1.5 lakh abroad").budget, 150000);
+  assert.equal(understand("may I ask something").month, undefined);
+  assert.equal(understand("next month", 12).month, 1);
+  const got = find(places as never, understand("mountains in July under 30000"));
+  assert.ok(got.length && got.every((d) => d.themes.includes("mountains") && d.best_months.includes(7)));
 });

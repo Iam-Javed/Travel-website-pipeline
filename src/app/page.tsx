@@ -4,6 +4,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Board } from "@/components/board";
 import { PackCard } from "@/components/pack-card";
+import { Pending } from "@/components/pending";
 import { PlaceInput } from "@/components/place-input";
 import { getDestination, listPackages, searchDestinations } from "@/lib/catalog";
 import { inr } from "@/lib/format";
@@ -45,7 +46,7 @@ export default async function Home() {
         <ul className="departures">
           {good.items.slice(0, 6).map((d) => (
             <li key={d.slug}><Link href={`/destinations/${d.slug}`}>
-              <strong>{d.name}</strong>
+              <strong>{d.name}</strong><Pending />
               <span className="why">{d.summary}</span>
               <span className="len">{d.ideal_days} days</span>
               <span className="cost">about {inr(d.budget_low)} a day</span>

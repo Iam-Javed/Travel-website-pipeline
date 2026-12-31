@@ -3,7 +3,17 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { query } from "./db";
 
-export type User = { id: string; email: string; name: string; role: "customer" | "admin" };
+export const PERMISSIONS = ["enquiries", "packages", "destinations", "customers", "jaskai", "activity", "health"] as const;
+export type Permission = (typeof PERMISSIONS)[number];
+export type User = {
+  id: string; email: string; name: string; role: "customer" | "admin" | "super_admin";
+  permissions: Permission[]; mfa_on: boolean;
+  /** This session passed the authenticator check in the last 12 hours. Nothing in the admin area works without it. */
+  mfa: boolean;
+};
+export const isStaff = (u: User | null) => u?.role === "admin" || u?.role === "super_admin";
+export const can = (u: User | null, p: Permission) =>
+  !!u && u.mfa && (u.role === "super_admin" || (u.role === "admin" && u.permissions.includes(p)));
 const COOKIE = "lt_session";
 const DAYS = 14;
 const N = 2 ** 15;
@@ -25,13 +35,13 @@ export async function verifyPassword(password: string, stored: string | undefine
   return same && stored !== undefined;
 }
 
-const sha = (t: string) => createHash("sha256").update(t).digest("hex");
+export const sha = (t: string) => createHash("sha256").update(t).digest("hex");
 
-export async function startSession(userId: string) {
+export async function startSession(userId: string, mfa = false) {
   const token = randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + DAYS * 864e5);
   await query("DELETE FROM sessions WHERE expires_at < now()");
-  await query("INSERT INTO sessions(token_hash, user_id, expires_at) VALUES ($1, $2, $3)", [sha(token), userId, expires.toISOString()]);
+  await query("INSERT INTO sessions(token_hash, user_id, expires_at, mfa_at) VALUES ($1, $2, $3, CASE WHEN $4::boolean THEN now() END)", [sha(token), userId, expires.toISOString(), mfa]);
   (await cookies()).set(COOKIE, token, {
     httpOnly: true, sameSite: "lax", path: "/", expires,
     secure: process.env.APP_ORIGIN?.startsWith("https://") ?? false,
@@ -49,7 +59,8 @@ export const currentUser = cache(async (): Promise<User | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const [u] = await query<User>(
-    `SELECT u.id, u.email, u.name, u.role FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT u.id, u.email, u.name, u.role, u.permissions, u.mfa_on,
+       (u.mfa_on AND COALESCE(s.mfa_at > now() - interval '12 hours', false)) AS mfa FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = $1 AND s.expires_at > now()`, [sha(token)]);
   return u ?? null;
 });

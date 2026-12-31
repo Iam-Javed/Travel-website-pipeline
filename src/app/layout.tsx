@@ -6,19 +6,25 @@ import "@fontsource-variable/anek-malayalam";
 import "@fontsource-variable/anek-kannada";
 import "@fontsource-variable/anek-bangla";
 import "./globals.css";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BottomNav } from "@/components/bottom-nav";
+import { Jaskai, JaskaiButton } from "@/components/jaskai";
 import { NavLink, SignOut } from "@/components/nav";
-import { currentUser } from "@/lib/auth";
+import { Vitals } from "@/components/vitals";
+import { currentUser, isStaff } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: { default: "Let's Travel: plan trips in India and abroad", template: "%s | Let's Travel" },
   description: "Find where to go by month, trip length and budget, then send one enquiry for a written quote.",
 };
 
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#15171c" };
+
 export default async function Layout({ children }: { children: ReactNode }) {
   const user = await currentUser();
+  const signedIn = !!user && (!user.mfa_on || user.mfa);
   return (
     <html lang="en-IN">
       <body>
@@ -29,7 +35,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
             <nav aria-label="Main">
               <NavLink href="/destinations">Destinations</NavLink>
               <NavLink href="/packages">Packages</NavLink>
-              {user?.role === "admin" && <NavLink href="/admin">Admin</NavLink>}
+              {isStaff(user) && <NavLink href="/admin">Admin</NavLink>}
               {user ? <><NavLink href="/account">Account</NavLink><SignOut /></> : <NavLink href="/login">Sign in</NavLink>}
             </nav>
           </div>
@@ -41,6 +47,9 @@ export default async function Layout({ children }: { children: ReactNode }) {
             <Link href="/enquiry">Send an enquiry</Link>
           </div>
         </footer>
+        <BottomNav signedIn={signedIn} />
+        {signedIn && <><JaskaiButton /><Jaskai /></>}
+        <Vitals />
       </body>
     </html>
   );

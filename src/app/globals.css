@@ -181,3 +181,97 @@ td select { height: 44px; min-width: 130px; }
   .places { gap: var(--s6); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---------- Touch, sheets and JaskAi. Only transform and opacity move, so the phone's graphics chip does the work. ---------- */
+:root { --ease: cubic-bezier(.22, .8, .3, 1); --nav: 0px; }
+html { -webkit-tap-highlight-color: transparent; }
+a, button, select, label { touch-action: manipulation; }
+.button:active, .icon:active, .bottom-nav a:active, .bottom-nav button:active, .place:active .board, .say-card:active { transform: scale(.97); }
+.button { transition: background-color .15s, transform .12s var(--ease); }
+.place .board { transition: transform .15s var(--ease); }
+.departures a:active { background: #fff6cf; }
+fieldset { border: 0; padding: 0; margin: 0; }
+.tick { display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 16px; min-height: 40px; margin: 0; cursor: pointer; }
+.tick input { width: 20px; height: 20px; flex: none; accent-color: var(--blue); }
+input[type="range"] { padding: 0; border: 0; height: 36px; accent-color: var(--blue); }
+.qr { width: 220px; background: #fff; }
+.codes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; font: 600 17px/1.5 ui-monospace, monospace; }
+code { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.tabs a { white-space: nowrap; }
+
+.loading-bar { position: fixed; z-index: 60; top: 0; left: 0; width: 100%; height: 3px; background: var(--board); transform-origin: 0 50%; animation: load 2.4s var(--ease) forwards; }
+@keyframes load { from { transform: scaleX(0); } to { transform: scaleX(.92); } }
+.bone { height: 18px; margin-top: 12px; border-radius: 4px; background: var(--wash); animation: breathe 1.4s ease-in-out infinite alternate; }
+.board-bone { height: 148px; margin: 0; } .bone.short { width: 60%; }
+@keyframes breathe { to { opacity: .5; } }
+
+::view-transition-group(.board-move) { animation-duration: .28s; animation-timing-function: var(--ease); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .14s; }
+
+.scrim { position: fixed; inset: 0; z-index: 38; background: #15171c; opacity: 0; pointer-events: none; transition: opacity .22s; }
+.grip { display: flex; align-items: center; gap: 12px; }
+.icon { min-height: 44px; padding: 0 10px; border: 0; background: none; color: inherit; font: 600 15px var(--font); cursor: pointer; border-radius: 4px; }
+.filter-open, .filter-sheet .grip { display: none; }
+
+.bottom-nav { display: none; }
+body:has(.jask.open) .ask-jaskai, body:has(.peek) .ask-jaskai { visibility: hidden; }
+.ask-jaskai { position: fixed; right: 24px; bottom: 24px; z-index: 30; box-shadow: 0 6px 20px rgb(0 0 0 / .25); }
+.wave { display: inline-flex; align-items: center; gap: 3px; height: 24px; flex: none; }
+.wave i { width: 3px; height: 100%; border-radius: 2px; background: currentColor; transform: scaleY(.25); }
+.wave i:nth-child(2), .wave i:nth-child(4) { transform: scaleY(.5); } .wave i:nth-child(3) { transform: scaleY(.8); }
+.wave.speaking i, .wave.listening i { animation: beat .7s ease-in-out infinite alternate; }
+.wave.listening i { animation-duration: 1.1s; }
+.wave i:nth-child(2) { animation-delay: -.25s !important; } .wave i:nth-child(3) { animation-delay: -.5s !important; } .wave i:nth-child(4) { animation-delay: -.1s !important; } .wave i:nth-child(5) { animation-delay: -.4s !important; }
+@keyframes beat { from { transform: scaleY(.2); } to { transform: scaleY(1); } }
+
+.peek { position: fixed; z-index: 36; right: 24px; bottom: 24px; width: min(400px, 100% - 24px); padding: 18px; background: var(--ink); color: #fff; border-radius: 8px; box-shadow: 0 12px 36px rgb(0 0 0 / .35); display: grid; gap: 12px; animation: rise .3s var(--ease); }
+.peek .wave { color: var(--board); }
+.peek-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.peek .button { min-height: 44px; padding-inline: 16px; }
+@keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+.jask { position: fixed; z-index: 40; right: 24px; bottom: 24px; width: 400px; height: min(620px, 100dvh - 48px); display: flex; flex-direction: column; background: #fff; border-radius: 8px; box-shadow: 0 12px 44px rgb(0 0 0 / .35); overflow: hidden; transform: translateY(calc(100% + 40px)); visibility: hidden; transition: transform .3s var(--ease), visibility 0s .3s; }
+.jask.open { transform: none; visibility: visible; transition: transform .3s var(--ease); }
+.jask header { background: var(--ink); color: #fff; padding: 10px 8px 10px 16px; }
+.jask header .wave { color: var(--board); }
+.jask header div { margin-right: auto; display: grid; line-height: 1.25; }
+.jask-wait { margin: auto; }
+.talk { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 16px; }
+.talk ul { display: grid; gap: 12px; }
+.say { max-width: 88%; padding: 10px 14px; border-radius: 12px; background: var(--wash); }
+.say.user { justify-self: end; background: var(--blue); color: #fff; }
+.say.trouble { background: #fbe9e7; color: #7f1a14; }
+.say-card { display: grid; margin-top: 8px; padding: 9px 12px; background: var(--board); color: var(--ink); border-radius: 6px; text-decoration: none; font-size: 15px; }
+.say-card:hover { color: var(--ink); } .say-card strong { font-size: 17px; }
+.heard { margin-top: 12px; text-align: right; color: var(--ink-2); }
+.talk .notice { margin-top: 12px; }
+.dots { display: flex; gap: 5px; padding: 16px 6px; } .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); animation: breathe .5s infinite alternate; } .dots i:nth-child(3) { animation-delay: .15s; } .dots i:nth-child(4) { animation-delay: .3s; }
+.ask { display: flex; gap: 8px; padding: 10px 12px 4px; border-top: 1px solid var(--line); }
+.ask input { flex: 1; min-width: 0; } .ask .button { padding-inline: 16px; }
+.jask-note { padding: 2px 14px 10px; font-size: 13px; line-height: 1.35; color: var(--ink-2); }
+.voice-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 14px 16px; background: var(--wash); }
+.voice-settings .wide { grid-column: 1 / -1; }
+
+@media (max-width: 900px) {
+  :root { --nav: calc(62px + env(safe-area-inset-bottom)); }
+  body { padding-bottom: var(--nav); }
+  .site-head nav a:not([href="/admin"]) { display: none; }
+  .site-head nav { width: auto; border: 0; }
+  .bottom-nav { position: fixed; z-index: 34; inset: auto 0 0; height: var(--nav); padding-bottom: env(safe-area-inset-bottom); display: flex; background: var(--ink); }
+  .bottom-nav a, .bottom-nav button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; background: none; color: #d5d8df; font: 500 13px/1 var(--font); text-decoration: none; }
+  .bottom-nav [aria-current], .bottom-nav button { color: var(--board); }
+  .ask-jaskai { display: none; }
+  .peek { right: 12px; bottom: calc(var(--nav) + 12px); }
+  .scrim.open { opacity: .5; pointer-events: auto; }
+  .jask { right: 0; bottom: 0; width: 100%; height: 86dvh; border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom); transform: translateY(102%); }
+  .grip { touch-action: none; }
+  .filter-open { display: inline-flex; justify-self: start; }
+  .filter-sheet { position: fixed; z-index: 40; inset: auto 0 0; max-height: 86dvh; overflow-y: auto; overscroll-behavior: contain; background: #fff; border-radius: 16px 16px 0 0; padding: 4px 20px calc(20px + env(safe-area-inset-bottom)); transform: translateY(102%); visibility: hidden; transition: transform .28s var(--ease), visibility 0s .28s; }
+  .filter-sheet.open { transform: none; visibility: visible; transition: transform .28s var(--ease); }
+  .filter-sheet .grip { display: flex; justify-content: space-between; padding: 8px 0; }
+  .filter-space { height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .loading-bar { transform: scaleX(.6); }
+}

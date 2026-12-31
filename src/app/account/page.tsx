@@ -10,6 +10,7 @@ type Row = { ref: string; what: string | null; travellers: number; status: strin
 export default async function Page() {
   const user = await currentUser();
   if (!user) redirect("/login");
+  if (user.mfa_on && !user.mfa) redirect("/security");
   const [saved, enquiries] = await Promise.all([
     query<{ slug: string; name: string; place: string }>(
       "SELECT d.slug, d.name, d.place FROM saved_destinations s JOIN destinations d ON d.slug = s.destination_slug WHERE s.user_id = $1 ORDER BY s.created_at DESC", [user.id]),
@@ -20,7 +21,7 @@ export default async function Page() {
   ]);
   return (
     <div className="wrap section" style={{ display: "grid", gap: "var(--s6)" }}>
-      <div><h1>{user.name}</h1><p className="muted">{user.email}</p></div>
+      <div><h1>{user.name}</h1><p className="muted">{user.email}</p><p><Link href="/security">Two-step sign-in is {user.mfa_on ? "on" : "off"}</Link></p></div>
       <section className="stack"><h2>Your enquiries</h2>
         {enquiries.length ? <div className="scroll"><table>
           <thead><tr><th>Reference</th><th>Trip</th><th>Travellers</th><th>Sent</th><th>Status</th></tr></thead>

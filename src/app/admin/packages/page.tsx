@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { adminOnly } from "@/lib/admin";
+import { staffOnly } from "@/lib/admin";
 import { listPackages } from "@/lib/catalog";
 import { cap, inr } from "@/lib/format";
 
 export default async function Page() {
-  await adminOnly();
+  await staffOnly("packages");
   const packs = await listPackages({ drafts: true });
   return (
     <div className="stack">

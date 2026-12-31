@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Board } from "@/components/board";
-import { Filters } from "@/components/filters";
+import { FilterSheet } from "@/components/filters";
+import { Pending } from "@/components/pending";
 import { searchDestinations } from "@/lib/catalog";
 import { inr, plural } from "@/lib/format";
 import { MONTHS, searchInput } from "@/lib/schemas";
@@ -23,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Query }) {
         <p role="status">{plural(r.total, "place")}{s.month ? ` good in ${MONTHS[s.month - 1]}` : ""}{s.budget ? ` within ${inr(s.budget)} a person` : ""}</p>
       </div>
       <div className="results">
-        <Filters s={s} />
+        <FilterSheet s={s} />
         <div>
           {r.items.length === 0 ? (
             <div className="notice stack">
@@ -37,7 +38,7 @@ export default async function Page({ searchParams }: { searchParams: Query }) {
                 const days = s.days ?? d.ideal_days;
                 return (
                   <article className="place" key={d.slug}>
-                    <h2><Link href={`/destinations/${d.slug}`} aria-label={`${d.name}, ${d.place}`}><Board place={d} /></Link></h2>
+                    <h2><Link href={`/destinations/${d.slug}`} aria-label={`${d.name}, ${d.place}`}><Board place={d} /><Pending /></Link></h2>
                     <p>{d.summary}</p>
                     <p className="facts">{d.place === d.name ? "" : `${d.place}. `}{plural(days, "day")} from about {inr(d.budget_low * days)} a person</p>
                   </article>

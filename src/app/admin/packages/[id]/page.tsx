@@ -1,13 +1,13 @@
 import { notFound } from "next/navigation";
 import { ApiForm, Field } from "@/components/api-form";
-import { adminOnly } from "@/lib/admin";
+import { staffOnly } from "@/lib/admin";
 import { listPackages } from "@/lib/catalog";
 import { query } from "@/lib/db";
 import { cap } from "@/lib/format";
 import { CATEGORIES } from "@/lib/schemas";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  await adminOnly();
+  await staffOnly("packages");
   const { id } = await params;
   const p = id === "new" ? null : (await listPackages({ drafts: true })).find((x) => x.id === id);
   if (p === undefined) notFound();

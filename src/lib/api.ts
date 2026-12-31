@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { ZodError, type ZodType } from "zod";
-import { currentUser, type User } from "./auth";
+import { can, currentUser, type Permission, type User } from "./auth";
 import { query } from "./db";
 
 export class ApiError extends Error {
@@ -44,14 +44,25 @@ export async function body<T>(req: Request, schema: ZodType<T>): Promise<T> {
   return schema.parse(json);
 }
 
-export async function requireUser(): Promise<User> {
+/** Password accepted, second step maybe still to come. Only the security routes use this directly. */
+export async function requireSession(): Promise<User> {
   const u = await currentUser();
   if (!u) throw new ApiError(401, "Sign in first.");
   return u;
 }
-export async function requireAdmin(): Promise<User> {
+export async function requireUser(): Promise<User> {
+  const u = await requireSession();
+  if (u.mfa_on && !u.mfa) throw new ApiError(403, "Enter your authenticator code first.");
+  return u;
+}
+export async function requirePermission(p: Permission): Promise<User> {
   const u = await requireUser();
-  if (u.role !== "admin") throw new ApiError(403, "This is for administrators only.");
+  if (!can(u, p)) throw new ApiError(403, "Your account can't do this.");
+  return u;
+}
+export async function requireOwner(): Promise<User> {
+  const u = await requireUser();
+  if (u.role !== "super_admin" || !u.mfa) throw new ApiError(403, "Only the platform owner can do this.");
   return u;
 }
 

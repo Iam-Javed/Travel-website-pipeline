@@ -1,5 +1,5 @@
 # Needs a secret first (never commit it):
-#   kubectl create secret generic travel-website --from-literal=DATABASE_URL=... --from-literal=APP_ORIGIN=https://...
+#   kubectl create secret generic travel-website --from-literal=DATABASE_URL=... --from-literal=APP_ORIGIN=https://... --from-literal=APP_SECRET=... --from-literal=OWNER_EMAIL=... --from-literal=JASKAI_TOKEN=...
 apiVersion: apps/v1
 kind: Deployment
 metadata:

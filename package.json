@@ -1,6 +1,6 @@
 {
   "name": "lets-travel",
-  "version": "2.0.0-alpha.1",
+  "version": "2.2.0-alpha.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,9 +12,9 @@
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "migrate": "tsx scripts/migrate.ts",
-    "admin:grant": "tsx scripts/grant-admin.ts",
+    "owner": "tsx scripts/owner.ts",
     "test": "node --import tsx --test tests/*.test.ts",
-    "bundle:scripts": "esbuild scripts/migrate.ts scripts/grant-admin.ts --bundle --platform=node --format=esm --external:pg --external:@electric-sql/pglite --out-extension:.js=.mjs --outdir=dist"
+    "bundle:scripts": "esbuild scripts/migrate.ts scripts/owner.ts --bundle --platform=node --format=esm --external:pg --external:@electric-sql/pglite --out-extension:.js=.mjs --outdir=dist"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
@@ -30,6 +30,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tsx": "^4.23.18",
+    "uqr": "^0.1.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {

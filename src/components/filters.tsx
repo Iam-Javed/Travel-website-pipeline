@@ -1,8 +1,34 @@
 "use client";
 import Form from "next/form";
-import { useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { cap } from "@/lib/format";
+import { useSheet } from "@/lib/use-sheet";
 import { MONTHS, THEMES, type Search } from "@/lib/schemas";
+
+/** Beside the results on a computer, in a bottom sheet on a phone. */
+export function FilterSheet({ s }: { s: Search }) {
+  const [open, setOpen] = useState(false);
+  const sheet = useRef<HTMLDivElement>(null), grip = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useSheet(sheet, grip, open, close);
+  const [small, setSmall] = useState(false);
+  useEffect(() => {
+    const m = matchMedia("(max-width: 900px)"), set = () => setSmall(m.matches);
+    set(); m.addEventListener("change", set);
+    return () => m.removeEventListener("change", set);
+  }, []);
+  const count = [s.q, s.region, s.theme, s.month, s.days, s.budget].filter(Boolean).length;
+  return (
+    <>
+      <button className="button plain filter-open" onClick={() => setOpen(true)} aria-expanded={open}>{count ? `Filters (${count})` : "Filters"}</button>
+      <div className={`scrim filter-scrim${open ? " open" : ""}`} onClick={close} aria-hidden="true" />
+      <div className={`filter-sheet${open ? " open" : ""}`} ref={sheet} inert={small && !open}>
+        <div className="grip" ref={grip}><strong>Filters</strong><button className="icon" onClick={close}>Done</button></div>
+        <Filters s={s} />
+      </div>
+    </>
+  );
+}
 
 /** An ordinary search form that also submits itself when a choice changes. */
 export function Filters({ s }: { s: Search }) {

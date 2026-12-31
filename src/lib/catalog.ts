@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { query } from "./db";
 import type { Search } from "./schemas";
 
@@ -14,11 +15,16 @@ export type Package = {
   status: "draft" | "published"; destination: string; photo: string | null;
 };
 
+// Shared by every visitor, so a page view usually needs no database call. Admin edits clear it at once.
+const scope = process.env.VERCEL_DEPLOYMENT_ID ?? process.env.EMBEDDED_DB_DIR ?? "local";
+const cached = <A extends unknown[], R>(name: string, fn: (...a: A) => Promise<R>) =>
+  unstable_cache(fn, [scope, name], { tags: ["catalog"], revalidate: 300 });
+
 export const PAGE_SIZE = 9;
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, "\\$&");
 const SORTS = { name: "name", price: "budget_low, name", "price-desc": "budget_low DESC, name", height: "elevation_m DESC, name" };
 
-export async function searchDestinations(s: Search) {
+export const searchDestinations = cached("search", async (s: Search) => {
   const where: string[] = [];
   const params: unknown[] = [];
   const add = (make: (p: string) => string, v: unknown) => { params.push(v); where.push(make(`$${params.length}`)); };
@@ -38,19 +44,22 @@ export async function searchDestinations(s: Search) {
   const items = await query<Destination>(
     `SELECT * FROM destinations ${cond} ORDER BY ${SORTS[s.sort]} LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`, params);
   return { items, total: n, page, pages };
-}
+});
 
-export const getDestination = async (slug: string) =>
-  (await query<Destination>("SELECT * FROM destinations WHERE slug = $1", [slug]))[0];
+export const getDestination = cached("destination", async (slug: string) =>
+  (await query<Destination>("SELECT * FROM destinations WHERE slug = $1", [slug]))[0] ?? null);
+export const allDestinations = cached("all", () => query<Destination>("SELECT * FROM destinations ORDER BY name"));
 
-export const suggest = (q: string) =>
+export const suggest = cached("suggest", (q: string) =>
   query<Pick<Destination, "slug" | "name" | "place">>(
     `SELECT slug, name, place FROM destinations WHERE name ILIKE $1 OR place ILIKE $1 OR hindi ILIKE $1 OR local_name ILIKE $1
-     ORDER BY (name ILIKE $2) DESC, name LIMIT 6`, [`%${escapeLike(q)}%`, `${escapeLike(q)}%`]);
+     ORDER BY (name ILIKE $2) DESC, name LIMIT 6`, [`%${escapeLike(q)}%`, `${escapeLike(q)}%`]));
 
 const PACKAGE = "SELECT p.*, d.name AS destination, d.photo FROM packages p JOIN destinations d ON d.slug = p.destination_slug";
-export const listPackages = (opts: { drafts?: boolean; destination?: string } = {}) =>
+const readPackages = (opts: { drafts?: boolean; destination?: string } = {}) =>
   query<Package>(`${PACKAGE} WHERE ($1::boolean OR p.status = 'published') AND ($2::text IS NULL OR p.destination_slug = $2) ORDER BY p.price_inr`,
     [opts.drafts ?? false, opts.destination ?? null]);
-export const getPackage = async (slug: string) =>
-  (await query<Package>(`${PACKAGE} WHERE p.slug = $1 AND p.status = 'published'`, [slug]))[0];
+const cachedPackages = cached("packages", readPackages);
+export const listPackages: typeof readPackages = (opts = {}) => (opts.drafts ? readPackages(opts) : cachedPackages(opts));
+export const getPackage = cached("package", async (slug: string) =>
+  (await query<Package>(`${PACKAGE} WHERE p.slug = $1 AND p.status = 'published'`, [slug]))[0] ?? null);
